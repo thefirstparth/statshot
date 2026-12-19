@@ -119,6 +119,8 @@ export interface CardDesign {
   supportsTheme?: boolean; // default true
   /** One line for the design picker. */
   blurb: string;
+  /** Paints its own backdrop: no sport glyph behind it on a Story. */
+  ownBackdrop?: boolean;
   /** Text drawn straight on the background (no panel): gets a soft shadow when see-through. */
   floating?: boolean;
   defaultAccent?: string;

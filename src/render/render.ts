@@ -82,7 +82,7 @@ function drawStoryBackdrop(
   size: SizeKey,
   layout: CanvasLayout,
 ): void {
-  if (size !== 'story') return;
+  if (size !== 'story' || design.ownBackdrop) return;
   const cardH = layout.box.h * layout.scale;
   if (cardH > layout.height * 0.62) return;
   const bg = design.background(opts);

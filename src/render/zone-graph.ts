@@ -33,6 +33,8 @@ export type ZoneLineStyle = {
   scale?: GraphScale;
   /** Colour for the whole line when zones aren't set up (defaults to the picked colour). */
   fallback?: string;
+  /** One colour for the whole line, zones or not; the fill under it takes a tint of it. */
+  color?: string;
 };
 
 /**
@@ -63,8 +65,8 @@ export function drawZoneLine(ctx: Ctx, data: CardData, rect: Rect, opts: CardOpt
   }
   if (style.fill) {
     const g = ctx.createLinearGradient(0, rect.y, 0, rect.y + rect.h);
-    const base = dark ? '#FFFFFF' : '#000000';
-    g.addColorStop(0, rgba(base, dark ? 0.1 : 0.06));
+    const base = style.color ?? (dark ? '#FFFFFF' : '#000000');
+    g.addColorStop(0, rgba(base, style.color ? (dark ? 0.22 : 0.16) : dark ? 0.1 : 0.06));
     g.addColorStop(1, rgba(base, 0));
     ctx.fillStyle = g;
     for (const [a, b] of stretches) {
@@ -82,12 +84,12 @@ export function drawZoneLine(ctx: Ctx, data: CardData, rect: Rect, opts: CardOpt
   ctx.lineCap = 'round';
   const z = data.zones;
   const colors = zoneColors(opts.theme);
-  const zoneAt = z ? series.map((p) => hrrZone(p.bpm, z.restingHr, z.maxHr)) : null;
+  const zoneAt = z && !style.color ? series.map((p) => hrrZone(p.bpm, z.restingHr, z.maxHr)) : null;
   for (const [a, b] of stretches) {
     if (!zoneAt) {
       ctx.beginPath();
       tracePath(ctx, pts.slice(a, b));
-      ctx.strokeStyle = style.fallback ?? accentInk(opts);
+      ctx.strokeStyle = style.color ?? style.fallback ?? accentInk(opts);
       ctx.stroke();
       continue;
     }

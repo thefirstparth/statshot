@@ -1,135 +1,123 @@
-import { drawFitText, drawLogo, roundRectPath, seriesRange, visibleStats } from '../canvas';
-import { DISPLAY, SANS } from '../font-faces';
-import { drawGlass, drawLens, glassInk, makeBackdrop, makeLayer } from '../glass';
-import { drawIconPath } from '../icons';
-import { accentInk, accentTones } from '../palette';
+/**
+ * Lens (glass): the heart-rate line is the picture, in the picked colour, with a clear glass lens
+ * magnifying the peak. The stats sit in one glass panel under it, divided by hairlines.
+ */
+import { drawFitText, rgba, visibleStats } from '../canvas';
+import { measureContext } from '../env';
+import { SANS } from '../font-faces';
+import { drawGlass, drawLens, glassGround, glassInk, makeLayer, withHalo } from '../glass';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
-import { drawZoneLegend, drawZoneLine } from '../zone-graph';
-import { metaLine, showsStat, STAT_ICONS } from './shared';
-import { legendItems } from './trace';
+import { cardBackdrop, drawFooter, drawHeader, drawHrLine, drawStatValue, LOGO, measureHeader, PAD, sharedSize } from './glass-parts';
+import { baseline, showsStat, showsTimeStat } from './shared';
+import { drawTimeAxis, hourTicks } from './trace';
 
 type Ctx = CanvasRenderingContext2D;
 
-const PAD = 56;
-const HEAD = 150;
-const GRAPH_GAP = 40;
-const GRAPH = 560;
-const LENS = 150;
-const CHIP = 124;
-const CHIP_GAP = 20;
-const LEGEND = 24;
-const LOGO = 26;
+const LENS = 112;
+const MAG = 1.7;
+const LINE = 300;
+const AXIS = 22;
+const CELL_H = 150;
+const P_IN = 24;
+const LABEL = 24;
 
-function rows(stats: StatItem[]): StatItem[][] {
+/** Stat rows for the panel: up to three across; four make two pairs. */
+function statRows(stats: StatItem[]): StatItem[][] {
+  const per = stats.length === 4 ? 2 : 3;
   const out: StatItem[][] = [];
-  for (let i = 0; i < stats.length; i += 2) out.push(stats.slice(i, i + 2));
+  for (let i = 0; i < stats.length; i += per) out.push(stats.slice(i, i + per));
   return out;
 }
 
 function layout(data: CardData, opts: CardOptions) {
-  const graphTop = PAD + HEAD + GRAPH_GAP;
-  const legend = legendItems(data, opts);
-  const legendTop = graphTop + GRAPH + 28;
-  let y = graphTop + GRAPH + (legend.length ? 28 + LEGEND * 1.2 : 0);
-  const r = rows(visibleStats(data, opts));
-  const chipsTop = y + 44;
-  if (r.length) y = chipsTop + r.length * CHIP + (r.length - 1) * CHIP_GAP;
+  const head = measureHeader(measureContext(), data, 920 - PAD * 2);
+  const graphTop = PAD + head.h + 36;
+  // Room above the line for the lens over the peak.
+  const lineTop = graphTop + LENS - 24;
+  let y = lineTop + LINE;
+  const axis = showsTimeStat(data, opts) && hourTicks(data).length > 0;
+  const axisTop = y + 16;
+  if (axis) y = axisTop + AXIS * 1.2;
+  const rows = statRows(visibleStats(data, opts));
+  const panelTop = y + 48;
+  const panelH = rows.length * CELL_H + P_IN * 2;
+  if (rows.length) y = panelTop + panelH;
   const logoTop = y + 44;
   if (opts.showLogo) y = logoTop + LOGO * 1.2;
-  return { graphTop, legend, legendTop, rows: r, chipsTop, logoTop, h: y + PAD };
+  return { head, graphTop, lineTop, axis, axisTop, rows, panelTop, panelH, logoTop, h: y + PAD };
 }
 
 export const lens: CardDesign = {
   id: 'lens',
   name: 'Lens',
-  blurb: 'Your heart rate under glass, your peak magnified',
+  blurb: 'Your heart rate under a glass lens',
   needsHr: true,
   supportsAccent: true,
+  ownBackdrop: true,
 
   background(opts) {
-    return opts.theme === 'dark' ? '#07080C' : '#EEF0F6';
+    return glassGround(opts);
   },
 
-  measure(_width, data, opts) {
+  measure(_w, data, opts) {
     return { h: Math.round(layout(data, opts).h) };
   },
 
   draw(ctx: Ctx, box: Rect, data: CardData, opts: CardOptions) {
     const L = layout(data, opts);
     const t = glassInk(opts);
-    const solid = opts.background === 'solid';
-    const W = box.w;
-    const graph = { x: -8, y: L.graphTop, w: W + 16, h: GRAPH };
-    let peak: [number, number] = [W / 2, L.graphTop + GRAPH / 2];
-    const paintLine = (c: Ctx, ox: number, oy: number) => {
-      // Headroom above the peak, so the lens has room over it.
-      const range = seriesRange(data.hrSeries);
-      const scale = { min: range.min - (range.max - range.min) * 0.05, max: range.max + (range.max - range.min) * 0.45 };
-      const pts = drawZoneLine(c, data, { ...graph, x: graph.x + ox, y: graph.y + oy }, opts, { lineWidth: 16, fill: true, fallback: accentInk(opts), scale });
-      const top = pts.reduce((a, p) => (p[1] < a[1] ? p : a), pts[0] ?? peak);
-      peak = [top[0] - ox, top[1] - oy];
+    const rect = { x: PAD, y: L.lineTop, w: box.w - PAD * 2, h: LINE };
+    let pts: [number, number][] = [];
+    const line = (c: Ctx) => {
+      pts = drawHrLine(c, data, rect, opts, 7, null);
     };
-    // The heart-rate line is part of the backdrop, so the lens can magnify it.
-    const bd = solid ? makeBackdrop(W, L.h, data, opts, (b) => paintLine(b, 0, 0)) : null;
-    if (bd) {
-      ctx.save();
-      roundRectPath(ctx, box.x, box.y, W, L.h, 72);
-      ctx.clip();
-      ctx.drawImage(bd.canvas, box.x, box.y, W, L.h);
-      ctx.restore();
-    } else {
-      paintLine(ctx, box.x, box.y);
+    // The line lives in the backdrop (or a clear layer on see-through cards) so the lens can magnify it.
+    const bd = cardBackdrop(box, L.h, opts, line) ?? makeLayer(box.w, L.h, line);
+    ctx.drawImage(bd.canvas, box.x, box.y, bd.w, bd.h);
+    drawHeader(ctx, opts.background === 'solid' ? bd : null, box, data, opts, box.y + PAD, L.head);
+    if (L.axis) withHalo(ctx, opts, () => drawTimeAxis(ctx, data, box.x + rect.x, rect.w, baseline(box.y + L.axisTop, AXIS), { family: SANS, weight: 500, size: AXIS }, t.faint, false));
+
+    // The lens over the highest point, kept clear of the header and the card's edges.
+    if (pts.length) {
+      const peak = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
+      const cx = box.x + Math.max(PAD + LENS, Math.min(box.w - PAD - LENS, peak[0]));
+      const cy = box.y + Math.max(L.graphTop + LENS, peak[1]);
+      drawLens(ctx, bd, box.x, box.y, cx, cy, LENS, MAG, opts);
+      const label = showsStat(data, opts, 'maxHr') ? 'Peak' : `Peak ${data.stats.maxHr?.value ?? ''}`.trim();
+      const cw = Math.min(rect.w, label.length * 17 + 64);
+      const capY = cy + LENS + 18;
+      const panelBd = opts.background === 'solid' ? bd : null;
+      drawGlass(ctx, panelBd, box.x, box.y, cx - cw / 2, capY, cw, 56, opts, { radius: 28 });
+      drawFitText(ctx, label, cx, capY + 37, cw - 32, { family: SANS, weight: 600, size: 26 }, t.ink, 'center', 0.7);
     }
-    // See-through: the lens magnifies a copy of the line alone.
-    const lensSrc = bd ?? makeLayer(W, L.h, (b) => paintLine(b, 0, 0));
 
-    // The lens over the peak, kept inside the card.
-    const lx = Math.min(W - PAD - LENS, Math.max(PAD + LENS, peak[0]));
-    const ly = Math.max(L.graphTop + LENS + 8, peak[1]);
-    drawLens(ctx, lensSrc, box.x, box.y, box.x + lx, box.y + ly, LENS, 1.8, opts);
-    // Its label: the peak value, unless a stat already prints it.
-    const label = data.maxHr !== null && !showsStat(data, opts, 'maxHr') ? `peak ${data.maxHr} bpm` : 'peak';
-    const lw = 40 + label.length * 15;
-    const ty = box.y + ly + LENS + 22;
-    drawGlass(ctx, bd, box.x, box.y, box.x + lx - lw / 2, ty, lw, 56, opts, { radius: 28, frost: 0.6 });
-    drawFitText(ctx, label, box.x + lx, ty + 38, lw - 24, { family: SANS, weight: 700, size: 26 }, t.ink, 'center');
-
-    if (L.legend.length) drawZoneLegend(ctx, L.legend, box.x + PAD, box.y + L.legendTop + LEGEND * 0.9, W - PAD * 2, { size: LEGEND, ink: t.ink, muted: t.muted, family: SANS, align: 'center' });
-
-    // Header capsule.
-    const hx = box.x + PAD;
-    const hw = W - PAD * 2;
-    const hy = box.y + PAD;
-    drawGlass(ctx, bd, box.x, box.y, hx, hy, hw, HEAD, opts, { radius: HEAD / 2, frost: 0.5 });
-    const d = HEAD - 36;
-    const tones = accentTones(opts);
-    ctx.beginPath();
-    ctx.arc(hx + 18 + d / 2, hy + HEAD / 2, d / 2, 0, Math.PI * 2);
-    ctx.fillStyle = tones.bg;
-    ctx.fill();
-    drawIconPath(ctx, data.sportIcon, tones.fg, hx + 18 + d * 0.2, hy + 18 + d * 0.2, d * 0.6);
-    const tx = hx + 18 + d + 26;
-    drawFitText(ctx, data.title, tx, hy + HEAD / 2 + 6, hw - (tx - hx) - 40, { family: DISPLAY, weight: 800, size: 58 }, t.ink, 'left', 0.55);
-    drawFitText(ctx, metaLine(data), tx, hy + HEAD / 2 + 46, hw - (tx - hx) - 40, { family: SANS, weight: 500, size: 28 }, t.muted, 'left', 0.6);
-
-    // Stat capsules, two per row.
-    const accent = accentInk(opts);
-    L.rows.forEach((row, ri) => {
-      const cy = box.y + L.chipsTop + ri * (CHIP + CHIP_GAP);
-      const cw = row.length === 1 ? hw : (hw - CHIP_GAP) / 2;
-      row.forEach((s, i) => {
-        const cx = hx + i * (cw + CHIP_GAP);
-        drawGlass(ctx, bd, box.x, box.y, cx, cy, cw, CHIP, opts, { radius: CHIP / 2, frost: 0.5 });
-        drawIconPath(ctx, STAT_ICONS[s.key], accent, cx + 34, cy + CHIP / 2 - 22, 44);
-        const vx = cx + 96;
-        const vw = cw - 96 - 34;
-        const num = s.key === 'timeRange' ? s.value : s.number;
-        const nw = drawFitText(ctx, num, vx, cy + CHIP / 2 + 6, vw - (s.unit && s.key !== 'timeRange' ? 70 : 0), { family: DISPLAY, weight: 800, size: 50 }, t.ink, 'left', 0.5);
-        if (s.unit && s.key !== 'timeRange') drawFitText(ctx, s.unit, vx + nw + 8, cy + CHIP / 2 + 4, 70, { family: SANS, weight: 600, size: 24 }, t.muted);
-        drawFitText(ctx, s.label, vx, cy + CHIP / 2 + 40, vw, { family: SANS, weight: 500, size: 24 }, t.muted, 'left', 0.6);
+    if (L.rows.length) {
+      const x = box.x + PAD;
+      const w = box.w - PAD * 2;
+      const y0 = box.y + L.panelTop;
+      drawGlass(ctx, opts.background === 'solid' ? bd : null, box.x, box.y, x, y0, w, L.panelH, opts, { radius: 48 });
+      const cells = L.rows.flatMap((row) => row.map((s) => ({ s, maxW: w / row.length - 64 })));
+      const size = sharedSize(ctx, cells, 56, 0.55);
+      const hair = rgba(opts.theme === 'dark' ? '#FFFFFF' : '#000000', opts.theme === 'dark' ? 0.12 : 0.1);
+      L.rows.forEach((row, ri) => {
+        const ry = y0 + P_IN + ri * CELL_H;
+        const cw = w / row.length;
+        if (ri > 0) {
+          ctx.fillStyle = hair;
+          ctx.fillRect(x + 32, ry, w - 64, 2);
+        }
+        row.forEach((s, ci) => {
+          const cx = x + ci * cw;
+          if (ci > 0) {
+            ctx.fillStyle = hair;
+            ctx.fillRect(cx, ry + 28, 2, CELL_H - 56);
+          }
+          drawStatValue(ctx, s, cx + 32, ry + 30 + size * 0.82, cw - 64, size, t.ink, t.muted);
+          drawFitText(ctx, s.label, cx + 32, ry + 30 + size * 0.82 + 20 + LABEL, cw - 64, { family: SANS, weight: 500, size: LABEL }, t.muted, 'left', 0.7);
+        });
       });
-    });
+    }
 
-    if (opts.showLogo) drawLogo(ctx, box.x + W / 2, box.y + L.logoTop + LOGO * 0.6, LOGO, t.faint, 'center');
+    drawFooter(ctx, box, opts, L.logoTop);
   },
 };
