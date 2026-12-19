@@ -22,14 +22,14 @@ const colors = (opts: CardOptions) =>
     ? { canvas: '#0F1012', card: '#1C1D20', ink: '#F1F2F4', muted: '#A7ABB1', line: 'rgba(255,255,255,0.08)', empty: '#2E3034' }
     : { canvas: '#F6F7F9', card: '#FFFFFF', ink: '#1A1C1E', muted: '#5B6066', line: 'rgba(0,0,0,0.07)', empty: '#E6E8EB' };
 
-type Row = { name: string; range: string; pct: string; time: string; color: string | null };
+export type Row = { name: string; range: string; pct: string; time: string; color: string | null };
 
 /**
  * The centre number. Normally the real time at moderate or harder; when that is exactly one
  * zone's time (only one zone that hard), it would repeat that row, so the centre shows the share
  * of the session instead (and the rows drop their % column).
  */
-function centre(data: CardData, opts: CardOptions): { big: string; share: boolean } | null {
+export function centre(data: CardData, opts: CardOptions): { big: string; share: boolean } | null {
   const effort = effortMinutes(data);
   if (effort === null) return null;
   const time = data.stats.zoneMin?.value ?? formatMinutes(effort);
@@ -38,7 +38,7 @@ function centre(data: CardData, opts: CardOptions): { big: string; share: boolea
 }
 
 /** Legend rows, hardest zone first. Zero-minute zones are left out; the top zone shown has no ceiling. */
-function rows(data: CardData, opts: CardOptions): Row[] {
+export function rows(data: CardData, opts: CardOptions): Row[] {
   const z = data.zones;
   if (!z) return [...ZONE_NAMES].reverse().map((name) => ({ name, range: '', pct: '', time: '–', color: null }));
   const items = zoneItems(data, opts.theme);
