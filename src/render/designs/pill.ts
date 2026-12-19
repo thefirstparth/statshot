@@ -5,7 +5,7 @@ import { drawIconPath } from '../icons';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem, StatKey } from '../types';
 import { CATEGORY_SHAPES, sportById } from '../../sports';
 import { accentInk, accentTones } from '../palette';
-import { showsTimeStat, shortPlace } from './shared';
+import { shortPlace } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -133,8 +133,8 @@ function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   const textMax = width - MAIN_PAD_L - STICKER - MAIN_GAP - MAIN_PAD_R;
   const heading = fitText(ctx, data.title, textMax, HEADING, 0.7);
   const headingW = ctx.measureText(heading.text).width;
-  // The start time is left out when the time-range chip already shows it.
-  const lineText = [`${data.weekday} ${data.shortDate}`, data.sessionsText || shortPlace(data, 22) || (showsTimeStat(data, opts) ? '' : data.timeText)].filter(Boolean).join(' · ');
+  // No time here: it's the Time of day chip, when that's on.
+  const lineText = [`${data.weekday} ${data.shortDate}`, data.sessionsText || shortPlace(data, 22)].filter(Boolean).join(' · ');
   const line = fitText(ctx, lineText, textMax, LINE, 0.85);
   const lineW = ctx.measureText(line.text).width;
   const mainW = Math.ceil(MAIN_PAD_L + STICKER + MAIN_GAP + Math.max(headingW, lineW) + MAIN_PAD_R);

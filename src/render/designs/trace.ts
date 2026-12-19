@@ -182,10 +182,12 @@ function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   const head = titleLines(ctx, data.title, width - PAD * 2 - ICON - 24, headFont, 2);
   const headH = head.lines.length * head.size * 1.08 + 14 + SUB * 1.2;
   const chartTop = TOP + Math.max(headH, ICON) + CHART_GAP;
+  const axis = showsTimeStat(data, opts) && hourTicks(data).length > 0;
   const axisTop = chartTop + CHART_H + AXIS_GAP;
+  const axisEnd = axis ? axisTop + AXIS * 1.2 : chartTop + CHART_H;
   const legend = legendItems(data, opts);
-  const legendTop = axisTop + AXIS * 1.2 + LEGEND_GAP;
-  const afterAxis = legend.length > 0 ? legendTop + LEGEND * 1.2 : axisTop + AXIS * 1.2;
+  const legendTop = axisEnd + LEGEND_GAP;
+  const afterAxis = legend.length > 0 ? legendTop + LEGEND * 1.2 : axisEnd;
   const rows = rows2(visibleStats(data, opts));
   const statsTop = afterAxis + STATS_GAP;
   const rowH = LABEL * 1.2 + 12 + VALUE.size;
@@ -193,7 +195,7 @@ function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   let h = statsTop + statsH;
   const logoTop = h + 44;
   h = opts.showLogo ? logoTop + LOGO * 1.2 + BOTTOM : h + BOTTOM + 8;
-  return { head, chartTop, axisTop, legend, legendTop, rows, statsTop, rowH, logoTop, h };
+  return { head, chartTop, axis, axisTop, legend, legendTop, rows, statsTop, rowH, logoTop, h };
 }
 
 export const trace: CardDesign = {
@@ -220,7 +222,7 @@ export const trace: CardDesign = {
 
     fillRoundRect(ctx, x0, y0, box.w, box.h, RADIUS, p.surface);
 
-    // Header: title, then the date only (the start and end sit on the axis, or in the time stat).
+    // Header: title, then the date only (times appear only as the Time of day stat).
     let y = y0 + TOP;
     const headW = box.w - PAD * 2 - ICON - 24;
     L.head.lines.forEach((line) => {
@@ -228,7 +230,7 @@ export const trace: CardDesign = {
       y += L.head.size * 1.08;
     });
     y += 14;
-    drawFitText(ctx, metaLine(data, false), x0 + PAD, baseline(y, SUB), headW, { family: SANS, weight: 400, size: SUB }, p.muted, 'left', 0.7);
+    drawFitText(ctx, metaLine(data), x0 + PAD, baseline(y, SUB), headW, { family: SANS, weight: 400, size: SUB }, p.muted, 'left', 0.7);
     drawIconPath(ctx, data.sportIcon, accent, x0 + box.w - PAD - ICON, y0 + TOP, ICON);
 
     // Chart, full bleed inside the card.
@@ -278,8 +280,8 @@ export const trace: CardDesign = {
       }
     }
 
-    // Time axis: whole hours, and the start / end unless the time-range stat already says them.
-    drawTimeAxis(ctx, data, x0 + PAD, box.w - PAD * 2, baseline(y0 + L.axisTop, AXIS), { family: SANS, size: AXIS }, p.faint, !showsTimeStat(data, opts));
+    // Whole hours under the graph, only with Time of day on (its stat already gives the start and end).
+    if (L.axis) drawTimeAxis(ctx, data, x0 + PAD, box.w - PAD * 2, baseline(y0 + L.axisTop, AXIS), { family: SANS, size: AXIS }, p.faint, false);
 
     if (L.legend.length > 0) {
       drawZoneLegend(ctx, L.legend, x0 + PAD, baseline(y0 + L.legendTop, LEGEND), box.w - PAD * 2, {

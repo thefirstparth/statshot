@@ -4,7 +4,7 @@ import { DISPLAY, SANS } from '../font-faces';
 import { accentInk } from '../palette';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
 import { drawZoneLine } from '../zone-graph';
-import { baseline, drawSportBadge, shortPlace } from './shared';
+import { baseline, drawSportBadge, shortPlace, showsTimeStat } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -62,7 +62,7 @@ function secondary(data: CardData, opts: CardOptions, big: StatItem | undefined)
 const hasTrace = (data: CardData, opts: CardOptions) => opts.showGraph && data.hrSeries.length > 1;
 
 /** Header text block: title (one or two lines) and the date · time range line (place may wrap below). */
-function header(ctx: Ctx, data: CardData, tw: number) {
+function header(ctx: Ctx, data: CardData, opts: CardOptions, tw: number) {
   setFont(ctx, FONT_TITLE);
   let titleSize = TITLE;
   let title = [data.title];
@@ -74,7 +74,8 @@ function header(ctx: Ctx, data: CardData, tw: number) {
       title = wrapText(ctx, data.title, tw, 2);
     }
   }
-  const range = data.stats.timeRange?.value ?? data.timeText;
+  // The time range sits here, not among the stats, and only when Time of day is on.
+  const range = showsTimeStat(data, opts) ? (data.stats.timeRange?.value ?? '') : '';
   const when = [`${data.weekday} ${data.shortDate}`, data.sessionsText, range].filter(Boolean).join(' · ');
   const place = shortPlace(data);
   const meta: string[] = [];
@@ -88,7 +89,7 @@ function header(ctx: Ctx, data: CardData, tw: number) {
 function layout(data: CardData, opts: CardOptions, w: number) {
   const ctx = measureContext();
   const tw = w - BADGE - BADGE_GAP;
-  const head = header(ctx, data, tw);
+  const head = header(ctx, data, opts, tw);
   const headH = Math.max(BADGE, head.h);
   const big = bigItem(data, opts);
   const labelTop = headH + 96;

@@ -43,6 +43,15 @@ function count(texts: string[], token: string): number {
 
 const clock = (t: string) => t.replace(/\s?[AP]M$/, '');
 
+/** The Day dial's face: the four hour marks are the design itself, not a time you played. */
+const DIAL_FACE = new Set(['12 AM', '6 AM', '12 PM', '6 PM', '00', '06', '12', '18']);
+
+/** Everything drawn that reads as a time of day: "2:23", "10:39 AM", "4 AM", "09:00", "the morning issue". */
+function clockTimes(design: CardDesign, texts: string[]): string[] {
+  const time = /\b\d{1,2}:\d{2}\b|\b\d{1,2}\s?[AP]M\b|\b(morning|afternoon|evening|late) issue\b/i;
+  return texts.filter((t) => time.test(t) && !(design.id === 'dial' && DIAL_FACE.has(t)));
+}
+
 const STAT_SETS: StatKey[][] = [
   ['duration', 'energy', 'avgHr'],
   ['duration', 'energy', 'avgHr', 'maxHr', 'zoneMin', 'timeRange'],
@@ -85,11 +94,13 @@ describe('no value is printed twice on a card', () => {
             }
             // Several sessions: the card says so (Receipt by one SERVED line per session).
             if (data.sessionsText) {
-              if (design.id === 'receipt') expect(texts.filter((t) => t.startsWith('SERVED')).length).toBe(data.sessions.length);
+              if (design.id === 'receipt' && stats.includes('timeRange')) expect(texts.filter((t) => t.startsWith('SERVED')).length).toBe(data.sessions.length);
               else expect(count(texts.map((t) => t.toLowerCase()), data.sessionsText), `drawn: ${JSON.stringify(texts)}`).toBe(1);
             }
             const repeated = [...tokens].filter((t) => count(texts, t) > 1);
             expect(repeated, `drawn: ${JSON.stringify(texts)}`).toEqual([]);
+            // With Time of day off, nothing on the card says when you played.
+            if (!stats.includes('timeRange')) expect(clockTimes(design, texts), `drawn: ${JSON.stringify(texts)}`).toEqual([]);
           });
         }
       }

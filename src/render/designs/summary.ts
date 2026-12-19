@@ -53,12 +53,11 @@ function rows(stats: StatItem[]): StatItem[][] {
 }
 
 /**
- * "Sat 31 Oct · 1:11–4:04 AM", date only when the time-range stat is on the card (R1). A place
- * joins the line when it fits at full size, otherwise it takes a second line.
+ * "Sat 31 Oct · 2 sessions": never a time (that's the Time of day stat). A place joins the line
+ * when it fits at full size, otherwise it takes a second line.
  */
-function subLines(ctx: Ctx, data: CardData, opts: CardOptions, maxW: number): string[] {
-  const range = data.stats.timeRange?.value ?? `${data.timeText}–${data.endTimeText}`;
-  const main = [`${data.weekday} ${data.shortDate}`, data.sessionsText, showsTimeStat(data, opts) ? '' : range].filter(Boolean).join(' · ');
+function subLines(ctx: Ctx, data: CardData, maxW: number): string[] {
+  const main = [`${data.weekday} ${data.shortDate}`, data.sessionsText].filter(Boolean).join(' · ');
   const place = shortPlace(data);
   if (!place) return [main];
   const joined = `${main} · ${place}`;
@@ -69,7 +68,7 @@ function subLines(ctx: Ctx, data: CardData, opts: CardOptions, maxW: number): st
 function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   const tw = width - PAD * 2 - BADGE - BADGE_GAP;
   const head = titleLines(ctx, data.title, tw, titleFont, 2);
-  const sub = subLines(ctx, data, opts, tw);
+  const sub = subLines(ctx, data, tw);
   const blockH = head.lines.length * head.size * 1.05 + SUB_GAP + sub.length * SUB * 1.25;
   const headH = Math.max(BADGE, blockH);
   const r = rows(visibleStats(data, opts));
@@ -77,7 +76,8 @@ function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   const gridH = r.length * TILE_H + Math.max(0, r.length - 1) * GAP;
   const graph = opts.showGraph && data.hrSeries.length > 1;
   const legend = graph ? legendItems(data, opts) : [];
-  const axis = graph && hourTicks(data).length > 0;
+  // Clock hours under the graph only with Time of day on.
+  const axis = graph && showsTimeStat(data, opts) && hourTicks(data).length > 0;
   const graphTop = gridTop + gridH + GAP;
   const lineTop = G_TOP + G_HEAD * 1.2 + G_HEAD_GAP;
   const axisTop = lineTop + G_LINE + AXIS_GAP;
@@ -157,7 +157,7 @@ export const summary: CardDesign = {
       const span = Math.max(12, hi - lo);
       const rect = { x: gx + G_X, y: gy + L.lineTop, w: inner - G_X * 2, h: G_LINE };
       drawZoneLine(ctx, data, rect, opts, { lineWidth: 5, fill: true, scale: { min: lo - span * 0.08, max: hi + span * 0.1 } });
-      // Whole hours only: the header already carries the start and end.
+      // Whole hours only: the Time of day stat already gives the start and end.
       if (L.axis) drawTimeAxis(ctx, data, rect.x, rect.w, baseline(gy + L.axisTop, AXIS), { family: SANS, size: AXIS }, c.faint, false);
       if (L.legend.length > 0) {
         drawZoneLegend(ctx, L.legend, rect.x, baseline(gy + L.legendTop, LEGEND), rect.w, { size: LEGEND, ink: c.ink, muted: c.muted, family: SANS });

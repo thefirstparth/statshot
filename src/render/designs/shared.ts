@@ -147,7 +147,10 @@ export function drawSportBadge(ctx: CanvasRenderingContext2D, data: CardData, x:
   drawIconPath(ctx, data.sportIcon, c.fg, x + (size - g) / 2, y + (size - g) / 2, g);
 }
 
-/** True when the card shows the start–end time as a stat, so headers should show only the date. */
+/**
+ * True when Time of day is one of the card's stats. Clock times (start, end, hours on a graph
+ * axis) appear on a card only then; with it off, no card says when you played.
+ */
 export function showsTimeStat(data: CardData, opts: CardOptions): boolean {
   return visibleStats(data, opts).some((s) => s.key === 'timeRange');
 }
@@ -157,18 +160,9 @@ export function showsStat(data: CardData, opts: CardOptions, key: StatKey): bool
   return visibleStats(data, opts).some((s) => s.key === key);
 }
 
-/** metaLine that leaves the time out when the time range is already a stat on the card. */
-export function cardMeta(data: CardData, opts: CardOptions): string {
-  return metaLine(data, !showsTimeStat(data, opts));
-}
-
-/** "Tue 20 Oct · 02:02 · Smash Club" */
-export function metaLine(data: CardData, withTime = true): string {
-  // With a place, the time makes way so the line stays readable instead of shrinking.
-  const place = shortPlace(data);
-  // Several sessions: "2 sessions" says more than the first start time would.
-  const time = withTime && !place && !data.sessionsText ? data.timeText : '';
-  return [`${data.weekday} ${data.shortDate}`, data.sessionsText, time, place].filter(Boolean).join(' · ');
+/** "Tue 20 Oct · Smash Club" or "Tue 20 Oct · 2 sessions": never a time (that's the Time of day stat's job). */
+export function metaLine(data: CardData): string {
+  return [`${data.weekday} ${data.shortDate}`, data.sessionsText, shortPlace(data)].filter(Boolean).join(' · ');
 }
 
 /** The location, shortened past `max` characters (an emoji counts as one): first part before a comma, else cut with "…". */

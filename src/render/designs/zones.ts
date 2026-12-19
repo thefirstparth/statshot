@@ -5,7 +5,7 @@ import { ZONE_NAMES } from '../palette';
 import { formatMinutes, hrrZoneStarts } from '../../tcx/stats';
 import { effortMinutes, unmeasuredMinutes, zoneItems, type ZoneItem } from '../zone-graph';
 import type { CardData, CardDesign, CardOptions, Rect } from '../types';
-import { baseline, drawSportBadge, shortPlace } from './shared';
+import { baseline, drawSportBadge, shortPlace, showsTimeStat } from './shared';
 
 const PAD = 60;
 const BADGE = 96;
@@ -72,9 +72,10 @@ function layout(data: CardData, opts: CardOptions) {
   return { donutTop, rowsTop, noteTop, logoTop, h: end + PAD - 8 };
 }
 
-/** "Sat 31 Oct · 1:11 AM–4:04 AM", plus the place when it fits without shrinking. */
-function headerLine(ctx: CanvasRenderingContext2D, data: CardData, maxW: number): string {
-  const base = [`${data.weekday} ${data.shortDate}`, data.sessionsText, data.stats.timeRange?.value ?? data.timeText].filter(Boolean).join(' · ');
+/** "Sat 31 Oct · 1:11–4:04 AM" (the time only with Time of day on), plus the place when it fits. */
+function headerLine(ctx: CanvasRenderingContext2D, data: CardData, opts: CardOptions, maxW: number): string {
+  const range = showsTimeStat(data, opts) ? (data.stats.timeRange?.value ?? '') : '';
+  const base = [`${data.weekday} ${data.shortDate}`, data.sessionsText, range].filter(Boolean).join(' · ');
   const place = shortPlace(data);
   if (!place) return base;
   const withPlace = `${base} · ${place}`;
@@ -144,7 +145,7 @@ export const zones: CardDesign = {
     const ts = fitText(ctx, data.title, tw, { family: SANS, weight: 700, size: TITLE }, 0.6).size;
     const top = box.y + PAD + (BADGE - (ts * 1.05 + 8 + SUB * 1.2)) / 2;
     drawFitText(ctx, data.title, tx, baseline(top, ts), tw, { family: SANS, weight: 700, size: TITLE }, c.ink, 'left', 0.6);
-    drawFitText(ctx, headerLine(ctx, data, tw), tx, baseline(top + ts * 1.05 + 8, SUB), tw, { family: SANS, weight: 400, size: SUB }, c.muted, 'left', 0.7);
+    drawFitText(ctx, headerLine(ctx, data, opts, tw), tx, baseline(top + ts * 1.05 + 8, SUB), tw, { family: SANS, weight: 400, size: SUB }, c.muted, 'left', 0.7);
 
     // Donut: one segment per zone reached; real time at moderate or harder in the middle.
     const items = zoneItems(data, opts.theme);

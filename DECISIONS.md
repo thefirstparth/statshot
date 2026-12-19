@@ -84,6 +84,7 @@ Choices made where the build spec was silent or needed interpreting. Grouped by 
 - **Heart-rate line:** every graph is the same zone-coloured line. Without resting HR and age it is one line in the picked colour. The line is smoothed, so no card puts a peak dot or label on it.
 - **Effort:** the zone stat is "Moderate or harder", in real time (moderate + vigorous + peak). Google-style zone minutes aren't shown, because next to the duration they read as a second, larger time.
 - **No repeats:** a card never prints the same value twice (start or end time, date, any stat number). If the time range is a stat, headers show only the date, and graph labels are dropped when the value is already on the card. `tests/dedup.test.ts` checks every design.
+- **Time of day is opt-in:** a card shows when you played (start, end, clock hours under a graph, Receipt's SERVED lines, Editorial's "morning issue") only when the Time of day stat is on. Headers show just the date (and "N sessions"). With it off, Editorial is "The <Month> issue" and Receipt says "SERVED IN N SESSIONS" when sessions were combined. The Day dial keeps its clock face, since the dial is the design, but drops the printed times. `tests/dedup.test.ts` checks that no other design prints a time.
 - **Big number:** Hero and Poster print the stat chosen under "Big number" (Time, Energy, Avg HR, Peak HR, Distance), with a label above it.
 
 ## Several sessions on one card

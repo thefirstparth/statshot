@@ -311,10 +311,10 @@ describe('preferences', () => {
 describe('location on cards', () => {
   const at = (location: string) => ({ location, weekday: 'Tue', shortDate: '20 Oct', timeText: '18:30' }) as Parameters<typeof shortPlace>[0];
 
-  it('keeps short places and drops the time to make room', () => {
+  it('keeps short places and never shows the time (that is the Time of day stat)', () => {
     expect(shortPlace(at('Court 3'))).toBe('Court 3');
     expect(metaLine(at('Court 3'))).toBe('Tue 20 Oct · Court 3');
-    expect(metaLine(at(''))).toBe('Tue 20 Oct · 18:30');
+    expect(metaLine(at(''))).toBe('Tue 20 Oct');
   });
 
   it('shortens long places at the comma, else with an ellipsis', () => {

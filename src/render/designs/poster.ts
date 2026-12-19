@@ -3,7 +3,7 @@ import { DISPLAY, SANS } from '../font-faces';
 import { drawIconPath } from '../icons';
 import { accentByKey, isMono } from '../palette';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
-import { baseline, cardMeta } from './shared';
+import { baseline, metaLine } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -143,8 +143,8 @@ export const poster: CardDesign = {
 
     const inner = w - PAD_X * 2;
     const left = x + PAD_X;
-    // Date (and start time unless the time range is in the sentence below).
-    drawFitText(ctx, cardMeta(data, opts), left, baseline(y + PAD_TOP, TOP_TEXT), inner * 0.72, { family: SANS, weight: 400, size: TOP_TEXT }, p.text, 'left', 0.7);
+    // Date only: the time, if wanted, is the Time of day stat in the sentence below.
+    drawFitText(ctx, metaLine(data), left, baseline(y + PAD_TOP, TOP_TEXT), inner * 0.72, { family: SANS, weight: 400, size: TOP_TEXT }, p.text, 'left', 0.7);
 
     // Bottom block, laid out from the bottom up.
     let bottom = y + H - PAD_BOTTOM;

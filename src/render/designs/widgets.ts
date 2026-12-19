@@ -83,8 +83,7 @@ function layout(data: CardData, opts: CardOptions) {
   const logoTop = gridH + 32;
   const footer = opts.showLogo || !!data.location;
   const h = footer ? logoTop + LOGO * 1.2 + 8 : gridH;
-  const timeTile = stats.some((s) => s.key === 'timeRange');
-  return { rows, smalls, timeTile, logoTop, h };
+  return { rows, smalls, logoTop, h };
 }
 
 /** Big number with a smaller unit after it. */
@@ -231,7 +230,7 @@ function drawTile(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, 
   drawFitText(ctx, s.label, x + P, b.cap, inner, cap, c.muted, 'left', 0.7);
 }
 
-function drawGraph(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, data: CardData, opts: CardOptions, c: C, timeTile: boolean): void {
+function drawGraph(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, data: CardData, opts: CardOptions, c: C): void {
   fillRoundRect(ctx, x, y, w, TILE, RADIUS, c.tile);
   const inner = w - P * 2;
   const headBase = y + P + 30 * 0.8;
@@ -250,19 +249,9 @@ function drawGraph(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   let bottom = y + TILE - P;
   const legendBase = bottom - TINY * 0.25;
   if (items.length) bottom = legendBase - TINY - 26;
-  // Start and end on the axis, unless the time widget already says them.
-  let axisBase = 0;
-  if (!timeTile) {
-    axisBase = bottom - TINY * 0.25;
-    bottom = axisBase - TINY - 14;
-  }
+  // No times under the graph: they belong to the time widget, which shows only with Time of day on.
   const top = headBase + 36;
   drawZoneLine(ctx, data, { x: x + P, y: top, w: inner, h: bottom - top }, opts, { lineWidth: 5, fill: true });
-  if (axisBase) {
-    const f: FontSpec = { family: SANS, weight: 500, size: TINY };
-    drawFitText(ctx, data.timeText, x + P, axisBase, inner / 2, f, c.muted, 'left');
-    drawFitText(ctx, data.endTimeText, x + w - P, axisBase, inner / 2, f, c.muted, 'right');
-  }
   if (items.length) drawZoneLegend(ctx, items, x + P, legendBase, inner, { size: TINY, ink: c.ink, muted: c.muted, family: SANS, align: 'left' });
 }
 
@@ -294,7 +283,7 @@ export const widgets: CardDesign = {
     let y = box.y;
     for (const row of L.rows) {
       if (row.kind === 'wide') drawTile(ctx, row.tile, box.x, y, box.w, k, data, opts, c);
-      else if (row.kind === 'graph') drawGraph(ctx, box.x, y, box.w, data, opts, c, L.timeTile);
+      else if (row.kind === 'graph') drawGraph(ctx, box.x, y, box.w, data, opts, c);
       else row.tiles.forEach((t, i) => drawTile(ctx, t, box.x + i * (half + GAP), y, half, k, data, opts, c));
       y += TILE + GAP;
     }
