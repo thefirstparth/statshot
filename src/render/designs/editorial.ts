@@ -21,6 +21,17 @@ export function issueLabel(startMin: number): string {
   return 'The evening issue';
 }
 
+const MONTH_NAMES: Record<string, string> = {
+  Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June',
+  Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December',
+};
+
+/** "The December issue", from a full date like "19 Dec 2026". */
+export function monthIssue(fullDate: string): string {
+  const short = fullDate.split(' ')[1] ?? '';
+  return `The ${MONTH_NAMES[short] ?? short} issue`;
+}
+
 /** One stretch of the session: a full hour (60) or the shorter last stretch, with its average bpm. */
 export type HrSlice = { minutes: number; avg: number };
 
@@ -198,9 +209,10 @@ export function editorialCopy(data: CardData, opts: CardOptions): EditorialCopy 
     const t = formatMinutes(effort);
     offer([t], `${t} at moderate effort or harder.`);
   }
-  if (!hasTime) offer([data.endTimeText], `Finished at ${data.endTimeText}.`);
 
-  return { issue: issueLabel(data.startMin), lines, inside, story: sentences.length ? sentences.join(' ') : null };
+  // The part of day is a time of day too: without the stat the cover is a monthly instead.
+  const issue = hasTime ? issueLabel(data.startMin) : monthIssue(data.fullDate);
+  return { issue, lines, inside, story: sentences.length ? sentences.join(' ') : null };
 }
 
 // ── Look ──────────────────────────────────────────────────────────────────────

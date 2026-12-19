@@ -5,7 +5,7 @@ import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types
 import { formatMinutes } from '../../tcx/stats';
 import { sessionCuts, unmeasuredMinutes, zoneItems } from '../zone-graph';
 import { meanBpm } from './editorial';
-import { shortPlace } from './shared';
+import { shortPlace, showsTimeStat } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -162,9 +162,10 @@ function layout(width: number, data: CardData, opts: CardOptions) {
   const totalY = dbl1 + 16 + 16 + TOTAL * 0.78;
   const dbl2 = totalY + 32;
   const servedY = dbl2 + 16 + 54;
-  // One SERVED line per session ("2 sessions" needs no extra label: the lines say it).
-  const served = servedLines(data);
-  y = servedY + (served.length - 1) * SERVED * 1.6;
+  // One SERVED line per session with Time of day on ("2 sessions" needs no extra label: the
+  // lines say it); otherwise at most one line saying how many sessions.
+  const served = servedLines(data, opts);
+  y = served.length ? servedY + (served.length - 1) * SERVED * 1.6 : dbl2;
   const bars = opts.showGraph ? hrBars(data) : [];
   const codeTop = bars.length ? y + 44 : 0;
   if (bars.length) y = codeTop + CODE_H + 18 + CAPTION * 0.8;
@@ -173,9 +174,10 @@ function layout(width: number, data: CardData, opts: CardOptions) {
   return { ...L, title, brandY, titleY, dateY, place, placeY, rule1, headY, itemsY, rule2, tailY, dbl1, totalY, dbl2, servedY, served, bars, codeTop, thanksY, h };
 }
 
-/** "SERVED 1:11–4:04 AM", one per session. */
-function servedLines(data: CardData): string[] {
-  if (data.sessions.length < 2) return [`SERVED ${data.stats.timeRange?.value ?? data.timeText}`.toUpperCase()];
+/** "SERVED 1:11–4:04 AM", one per session, with Time of day on; else "SERVED IN 2 SESSIONS" or nothing. */
+function servedLines(data: CardData, opts: CardOptions): string[] {
+  if (!showsTimeStat(data, opts)) return data.sessionsText ? [`SERVED IN ${data.sessionsText}`.toUpperCase()] : [];
+  if (data.sessions.length < 2) return [`SERVED ${data.stats.timeRange?.value ?? ''}`.toUpperCase()];
   return data.sessions.map((s) => `SERVED ${compactRange(s.startText, s.endText)}`.toUpperCase());
 }
 

@@ -84,6 +84,7 @@ Choices made where the build spec was silent or needed interpreting. Grouped by 
 - **Heart-rate line:** every graph is the same zone-coloured line. Without resting HR and age it is one line in the picked colour. The line is smoothed, so no card puts a peak dot or label on it.
 - **Effort:** the zone stat is "Moderate or harder", in real time (moderate + vigorous + peak). Google-style zone minutes aren't shown, because next to the duration they read as a second, larger time.
 - **No repeats:** a card never prints the same value twice (start or end time, date, any stat number). If the time range is a stat, headers show only the date, and graph labels are dropped when the value is already on the card. `tests/dedup.test.ts` checks every design.
+- **Time of day is opt-in:** a card shows when you played (start, end, clock hours under a graph, Receipt's SERVED lines, Editorial's "morning issue") only when the Time of day stat is on. Headers show just the date (and "N sessions"). With it off, Editorial is "The <Month> issue" and Receipt says "SERVED IN N SESSIONS" when sessions were combined. The Day dial keeps its clock face, since the dial is the design, but drops the printed times. `tests/dedup.test.ts` checks that no other design prints a time.
 - **Big number:** Hero and Poster print the stat chosen under "Big number" (Time, Energy, Avg HR, Peak HR, Distance), with a label above it.
 
 ## Several sessions on one card
@@ -92,3 +93,13 @@ Choices made where the build spec was silent or needed interpreting. Grouped by 
 - **Rules:** start = earliest start, end = latest end. Duration, energy and distance add up (playing time, not the span). Heart rate is averaged over playing time (time-weighted), and zones use every sample with the breaks ignored.
 - **Refused:** sessions that overlap by more than a minute (two devices would double the energy), more than 24 h from first start to last end, more than 6 sessions. An identical file (same start and length) is listed once.
 - **Cards:** "N sessions" beside the date, once per card (Receipt: one SERVED line per session). Graphs run on playing time and split at each break with a dashed divider. Day dial and the Widgets clock draw one arc per session at its real time. Editorial's hourly copy is off for combined days, since hours there would span a break.
+
+## Material 3 Expressive (Summary, Zones)
+
+- **Colour:** the card's colours are real Material 3 roles (2025 spec, tonal-spot scheme) worked out from the picked colour by `@material/material-color-utilities`; Mono uses the monochrome scheme. Zone colours stay fixed data colours.
+- **Precomputed colours:** with four colours and two themes there are only eight schemes, so `npm run m3-colors` writes them to `src/render/m3-colors.ts` and the library is a dev dependency (it would add about 21 KB gzipped to the app). `tests/material.test.ts` fails if the table drifts from the library, for example after `ACCENTS` changes.
+- **Shapes:** each stat has its own Material shape behind its icon (cookie, clover, sunny, burst), and each zone row has its own shape too, so zones never rely on colour alone.
+- **Connected groups:** stat tiles and zone rows sit 8 px apart with large outer and small inner corners. Summary's lead stat (Duration when shown, else the first stat) gets the filled primary container; the rest share one value size.
+- **Wavy indicators:** Summary's heart-rate panel has a wavy line for the share of playing time at moderate or harder; Zones uses a wavy ring, with short segments drawn smooth. Time without heart rate is the plain track on the ring.
+- **Same ids:** the redesigns keep the `summary` and `zones` ids, so saved favourites and last-used settings carry over.
+- **Tests:** the library's 0.4.0 build has an extensionless import that Node can't resolve, so `vitest.config.ts` inlines it.

@@ -1,35 +1,40 @@
-import { drawFitText, drawLogo, fillRoundRect, fitText, rgba, setFont } from '../canvas';
-import { SANS } from '../font-faces';
+/**
+ * Zones, Material 3 Expressive: a wavy ring with one segment per zone reached, a scalloped centre
+ * holding the time at moderate effort or harder, and a connected list where every zone has its
+ * own shape as well as its colour.
+ */
+import { drawFitText, drawLogo, roundRectPath } from '../canvas';
+import { measureContext } from '../env';
+import { DISPLAY, SANS } from '../font-faces';
 import { drawIconPath } from '../icons';
+import { cornersPath, fillM3Shape, m3Colors, wavyArc, type M3Shape } from '../material';
 import { ZONE_NAMES } from '../palette';
 import { formatMinutes, hrrZoneStarts } from '../../tcx/stats';
-import { effortMinutes, unmeasuredMinutes, zoneItems, type ZoneItem } from '../zone-graph';
+import { effortMinutes, unmeasuredMinutes, zoneItems } from '../zone-graph';
 import type { CardData, CardDesign, CardOptions, Rect } from '../types';
-import { baseline, drawSportBadge, shortPlace } from './shared';
+import { drawHeader, LOGO, measureHeader } from './m3-parts';
+import { showsTimeStat } from './shared';
 
-const PAD = 60;
-const BADGE = 96;
-const TITLE = 60;
-const SUB = 30;
-const DONUT = 540; // outer diameter
-const RING = 68;
-const ROW_H = 88;
-const NOTE = 28;
-const LOGO = 24;
+type Ctx = CanvasRenderingContext2D;
 
-const colors = (opts: CardOptions) =>
-  opts.theme === 'dark'
-    ? { canvas: '#0F1012', card: '#1C1D20', ink: '#F1F2F4', muted: '#A7ABB1', line: 'rgba(255,255,255,0.08)', empty: '#2E3034' }
-    : { canvas: '#F6F7F9', card: '#FFFFFF', ink: '#1A1C1E', muted: '#5B6066', line: 'rgba(0,0,0,0.07)', empty: '#E6E8EB' };
+const PAD = 56;
+const BADGE = 120;
+const DONUT = 560;
+const RING = 34;
+const ROW_H = 112;
+const ROW_GAP = 6;
+const TIME_W = 150;
+const PCT_W = 90;
+const ZONE_SHAPES: M3Shape[] = ['circle', 'cookie6', 'cookie9', 'burst'];
 
-type Row = { name: string; range: string; pct: string; time: string; color: string | null };
+export type Row = { name: string; range: string; pct: string; time: string; color: string | null };
 
 /**
  * The centre number. Normally the real time at moderate or harder; when that is exactly one
  * zone's time (only one zone that hard), it would repeat that row, so the centre shows the share
  * of the session instead (and the rows drop their % column).
  */
-function centre(data: CardData, opts: CardOptions): { big: string; share: boolean } | null {
+export function centre(data: CardData, opts: CardOptions): { big: string; share: boolean } | null {
   const effort = effortMinutes(data);
   if (effort === null) return null;
   const time = data.stats.zoneMin?.value ?? formatMinutes(effort);
@@ -38,7 +43,7 @@ function centre(data: CardData, opts: CardOptions): { big: string; share: boolea
 }
 
 /** Legend rows, hardest zone first. Zero-minute zones are left out; the top zone shown has no ceiling. */
-function rows(data: CardData, opts: CardOptions): Row[] {
+export function rows(data: CardData, opts: CardOptions): Row[] {
   const z = data.zones;
   if (!z) return [...ZONE_NAMES].reverse().map((name) => ({ name, range: '', pct: '', time: '–', color: null }));
   const items = zoneItems(data, opts.theme);
@@ -62,127 +67,118 @@ function rows(data: CardData, opts: CardOptions): Row[] {
 }
 
 function layout(data: CardData, opts: CardOptions) {
-  const donutTop = PAD + BADGE + 60;
-  const rowsTop = donutTop + DONUT + 44;
-  let end = rowsTop + rows(data, opts).length * ROW_H;
-  const noteTop = end + 28;
-  if (!data.zones) end = noteTop + NOTE * 1.2;
-  const logoTop = end + 32;
-  if (opts.showLogo) end = logoTop + LOGO * 1.2;
-  return { donutTop, rowsTop, noteTop, logoTop, h: end + PAD - 8 };
+  const range = showsTimeStat(data, opts) ? (data.stats.timeRange?.value ?? '') : '';
+  const head = measureHeader(measureContext(), data, 920 - PAD * 2, BADGE, [`${data.weekday} ${data.shortDate}`, data.sessionsText, range]);
+  const list = rows(data, opts);
+  const donutTop = PAD + head.h + 56;
+  const rowsTop = donutTop + DONUT + 56;
+  let y = rowsTop + list.length * ROW_H + (list.length - 1) * ROW_GAP;
+  const logoTop = y + 44;
+  if (opts.showLogo) y = logoTop + LOGO * 1.2;
+  return { head, list, donutTop, rowsTop, logoTop, h: y + PAD };
 }
 
-/** "Sat 31 Oct · 1:11 AM–4:04 AM", plus the place when it fits without shrinking. */
-function headerLine(ctx: CanvasRenderingContext2D, data: CardData, maxW: number): string {
-  const base = [`${data.weekday} ${data.shortDate}`, data.sessionsText, data.stats.timeRange?.value ?? data.timeText].filter(Boolean).join(' · ');
-  const place = shortPlace(data);
-  if (!place) return base;
-  const withPlace = `${base} · ${place}`;
-  setFont(ctx, { family: SANS, weight: 400, size: SUB });
-  return ctx.measureText(withPlace).width <= maxW ? withPlace : base;
-}
-
-function drawDonut(ctx: CanvasRenderingContext2D, items: ZoneItem[], cx: number, cy: number, empty: string, missing: number): void {
-  const r = DONUT / 2 - RING / 2;
+/** One segment per zone, light → peak clockwise from the top; time without heart rate is the plain track. */
+function drawRing(ctx: Ctx, data: CardData, opts: CardOptions, cx: number, cy: number, r: number, track: string): void {
+  const items = zoneItems(data, opts.theme);
+  const missing = unmeasuredMinutes(data);
+  const total = items.reduce((s, it) => s + it.minutes, 0) + missing;
+  ctx.save();
+  ctx.lineCap = 'round';
   ctx.lineWidth = RING;
-  ctx.lineCap = 'butt';
-  if (items.length === 0) {
+  ctx.strokeStyle = track;
+  if (!total) {
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = empty;
     ctx.stroke();
+    ctx.restore();
     return;
   }
-  const total = items.reduce((s, it) => s + it.minutes, 0) + missing || 1;
-  // A small gap between segments (none when there's only one).
-  const gap = items.length > 1 || missing ? 0.035 : 0;
+  // Round caps reach past each end, so the gap covers them (M3's gap between indicator parts).
+  const gap = items.length + (missing ? 1 : 0) > 1 ? 0.16 : 0;
   let a = -Math.PI / 2;
-  for (const it of items) {
-    const span = (it.minutes / total) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, a + gap / 2, a + Math.max(span - gap / 2, gap / 2 + 0.001));
-    ctx.strokeStyle = it.color;
-    ctx.stroke();
-    a += span;
-  }
-  if (missing) {
-    // Time without heart rate: the rest of the ring, in the empty-track colour.
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, a + gap / 2, -Math.PI / 2 + Math.PI * 2 - gap / 2);
-    ctx.strokeStyle = empty;
-    ctx.stroke();
-  }
+  const segment = (minutes: number, color: string, wavy: boolean) => {
+    const sweep = (minutes / total) * Math.PI * 2;
+    const a0 = a + gap / 2;
+    const a1 = Math.max(a0 + 0.001, a + sweep - gap / 2);
+    ctx.strokeStyle = color;
+    // Short segments stay smooth: a wave needs room to read as one.
+    if (wavy && (a1 - a0) * r > 120) wavyArc(ctx, cx, cy, r, a0, a1, 6, 84);
+    else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, a0, a1);
+      ctx.stroke();
+    }
+    a += sweep;
+  };
+  for (const it of items) segment(it.minutes, it.color, true);
+  if (missing) segment(missing, track, false);
+  ctx.restore();
 }
 
 export const zones: CardDesign = {
   id: 'zones',
   name: 'Zones',
-  blurb: 'Time in each heart-rate zone',
+  blurb: 'Time in each heart-rate zone, as a wavy ring',
   needsHr: true,
   needsZones: true,
   supportsAccent: true,
 
   background(opts) {
-    return colors(opts).canvas;
+    return m3Colors(opts).surface;
   },
 
   measure(_w, data, opts) {
-    return { h: layout(data, opts).h };
+    return { h: Math.round(layout(data, opts).h) };
   },
 
-  draw(ctx: CanvasRenderingContext2D, box: Rect, data: CardData, opts: CardOptions) {
-    const c = colors(opts);
+  draw(ctx: Ctx, box: Rect, data: CardData, opts: CardOptions) {
+    const m = m3Colors(opts);
     const L = layout(data, opts);
+    roundRectPath(ctx, box.x, box.y, box.w, L.h, 80);
+    ctx.fillStyle = m.surfaceContainerLow;
+    ctx.fill();
     const x = box.x + PAD;
     const w = box.w - PAD * 2;
-    fillRoundRect(ctx, box.x, box.y, box.w, L.h, 56, c.card);
+    drawHeader(ctx, data, m, x, box.y + PAD, w, BADGE, L.head);
 
-    // Header: badge, title, date · time range.
-    drawSportBadge(ctx, data, x, box.y + PAD, BADGE, opts);
-    const tx = x + BADGE + 28;
-    const tw = w - BADGE - 28;
-    const ts = fitText(ctx, data.title, tw, { family: SANS, weight: 700, size: TITLE }, 0.6).size;
-    const top = box.y + PAD + (BADGE - (ts * 1.05 + 8 + SUB * 1.2)) / 2;
-    drawFitText(ctx, data.title, tx, baseline(top, ts), tw, { family: SANS, weight: 700, size: TITLE }, c.ink, 'left', 0.6);
-    drawFitText(ctx, headerLine(ctx, data, tw), tx, baseline(top + ts * 1.05 + 8, SUB), tw, { family: SANS, weight: 400, size: SUB }, c.muted, 'left', 0.7);
-
-    // Donut: one segment per zone reached; real time at moderate or harder in the middle.
-    const items = zoneItems(data, opts.theme);
     const cx = box.x + box.w / 2;
     const cy = box.y + L.donutTop + DONUT / 2;
-    drawDonut(ctx, items, cx, cy, c.empty, unmeasuredMinutes(data));
-    const inner = DONUT - RING * 2 - 48;
-    const ctr = centre(data, opts);
-    if (ctr) {
-      drawFitText(ctx, ctr.big, cx, cy + 16, inner, { family: SANS, weight: 800, size: 104 }, c.ink, 'center', 0.6);
-      drawFitText(ctx, 'moderate or harder', cx, cy + 66, inner, { family: SANS, weight: 500, size: 28 }, rgba(c.ink, 0.6), 'center', 0.7);
-      drawFitText(ctx, `of ${data.stats.duration?.value ?? ''}`, cx, cy + 104, inner, { family: SANS, weight: 500, size: 28 }, rgba(c.ink, 0.6), 'center', 0.7);
+    const r = DONUT / 2 - RING;
+    drawRing(ctx, data, opts, cx, cy, r, m.surfaceContainerHighest);
+    // Centre: a cookie holding the time at moderate effort or harder.
+    const c = centre(data, opts);
+    const inner = r - RING - 18;
+    fillM3Shape(ctx, 'cookie12', cx, cy, inner, m.primaryContainer);
+    if (c) {
+      drawFitText(ctx, c.big, cx, cy + 22, inner * 1.6, { family: DISPLAY, weight: 800, size: 104 }, m.onPrimaryContainer, 'center', 0.5);
+      drawFitText(ctx, c.share ? 'of the time at moderate or harder' : 'moderate or harder', cx, cy + 74, inner * 1.6, { family: SANS, weight: 600, size: 30 }, m.onPrimaryContainer, 'center', 0.6);
     } else {
-      const lock = 72;
-      drawIconPath(ctx, 'lock-fill', c.muted, cx - lock / 2, cy - lock - 4, lock);
-      drawFitText(ctx, 'Zones not set up', cx, cy + 48, inner, { family: SANS, weight: 600, size: 32 }, c.muted, 'center', 0.7);
+      const lock = 64;
+      drawIconPath(ctx, 'lock-fill', m.onPrimaryContainer, cx - lock / 2, cy - lock - 8, lock);
+      drawFitText(ctx, 'Add resting heart rate', cx, cy + 40, inner * 1.6, { family: SANS, weight: 600, size: 30 }, m.onPrimaryContainer, 'center', 0.6);
+      drawFitText(ctx, 'and age in Settings', cx, cy + 80, inner * 1.6, { family: SANS, weight: 600, size: 30 }, m.onPrimaryContainer, 'center', 0.6);
     }
 
-    // Legend rows: zone, bpm range, share, time.
-    const TIME_W = 152;
-    const PCT_W = 110;
-    rows(data, opts).forEach((r, i) => {
-      const ry = box.y + L.rowsTop + i * ROW_H;
-      ctx.fillStyle = c.line;
-      ctx.fillRect(x, ry, w, 2);
+    // Rows: a connected list, hardest zone first, each zone with its own shape.
+    L.list.forEach((row, i) => {
+      const ry = box.y + L.rowsTop + i * (ROW_H + ROW_GAP);
       const mid = ry + ROW_H / 2;
-      fillRoundRect(ctx, x, mid - 12, 24, 24, 8, r.color ?? c.empty);
-      const nameX = x + 24 + 22;
-      const nameMax = w - (nameX - x) - TIME_W - PCT_W - 24;
-      const nw = drawFitText(ctx, r.name, nameX, mid + 13, nameMax, { family: SANS, weight: 600, size: 36 }, c.ink, 'left', 0.7);
-      if (r.range) drawFitText(ctx, r.range, nameX + nw + 16, mid + 12, nameMax - nw - 16, { family: SANS, weight: 400, size: 26 }, rgba(c.ink, 0.5), 'left', 0.8);
-      if (r.pct) drawFitText(ctx, r.pct, x + w - TIME_W - 16, mid + 11, PCT_W, { family: SANS, weight: 400, size: 30 }, rgba(c.ink, 0.55), 'right');
-      drawFitText(ctx, r.time, x + w, mid + 14, TIME_W, { family: SANS, weight: 700, size: 40 }, c.ink, 'right', 0.7);
+      const first = i === 0;
+      const last = i === L.list.length - 1;
+      cornersPath(ctx, x, ry, w, ROW_H, [first ? 40 : 12, first ? 40 : 12, last ? 40 : 12, last ? 40 : 12]);
+      ctx.fillStyle = m.surfaceContainerHighest;
+      ctx.fill();
+      const zi = (ZONE_NAMES as readonly string[]).indexOf(row.name);
+      fillM3Shape(ctx, zi >= 0 ? ZONE_SHAPES[zi] : 'circle', x + 60, mid, 24, row.color ?? m.outlineVariant);
+      const nameX = x + 108;
+      const nameMax = w - (nameX - x) - TIME_W - PCT_W - 56;
+      const nw = drawFitText(ctx, row.name, nameX, mid + 12, nameMax, { family: SANS, weight: 700, size: 34 }, m.onSurface, 'left', 0.7);
+      if (row.range && nameMax - nw - 16 > 40) drawFitText(ctx, row.range, nameX + nw + 16, mid + 10, nameMax - nw - 16, { family: SANS, weight: 500, size: 24 }, m.onSurfaceVariant, 'left', 0.8);
+      if (row.pct) drawFitText(ctx, row.pct, x + w - 36 - TIME_W - 16, mid + 10, PCT_W, { family: SANS, weight: 600, size: 26 }, m.onSurfaceVariant, 'right');
+      drawFitText(ctx, row.time, x + w - 36, mid + 13, TIME_W, { family: DISPLAY, weight: 800, size: 40 }, m.onSurface, 'right', 0.7);
     });
 
-    if (!data.zones) {
-      drawFitText(ctx, 'Add resting heart rate and age in Settings', x, baseline(box.y + L.noteTop, NOTE), w, { family: SANS, weight: 400, size: NOTE }, c.muted, 'left', 0.7);
-    }
-    if (opts.showLogo) drawLogo(ctx, x, box.y + L.logoTop + LOGO * 0.6, LOGO, rgba(c.ink, 0.35));
+    if (opts.showLogo) drawLogo(ctx, box.x + box.w / 2, box.y + L.logoTop + LOGO * 0.6, LOGO, m.onSurfaceVariant, 'center');
   },
 };

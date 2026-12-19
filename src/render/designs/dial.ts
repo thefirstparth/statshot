@@ -4,7 +4,7 @@ import { accentInk, zoneColors } from '../palette';
 import { hrrZone } from '../../tcx/stats';
 import { drawZoneLegend, zoneItems } from '../zone-graph';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
-import { drawSportBadge, metaLine } from './shared';
+import { drawSportBadge, metaLine, showsTimeStat } from './shared';
 
 const DIAL = 780;
 const BADGE = 116;
@@ -245,14 +245,14 @@ export const dial: CardDesign = {
       ctx.restore();
     }
 
-    // Centre: sport sticker, duration, time range.
+    // Centre: sport sticker, duration, and the time range when Time of day is on.
     drawSportBadge(ctx, data, cx - BADGE / 2, cy - 196, BADGE, opts);
     drawFitText(ctx, data.stats.duration?.value ?? '', cx, cy + 62, R * 1.1, { family: DISPLAY, weight: 800, size: 124 }, c.ink, 'center', 0.5);
-    drawFitText(ctx, data.stats.timeRange?.value ?? data.timeText, cx, cy + 128, R * 1.2, { family: MONO, weight: 400, size: 36 }, c.muted, 'center', 0.7);
+    if (showsTimeStat(data, opts)) drawFitText(ctx, data.stats.timeRange?.value ?? '', cx, cy + 128, R * 1.2, { family: MONO, weight: 400, size: 36 }, c.muted, 'center', 0.7);
 
     // Below the dial: title, date (the centre has the times), zone legend, stats.
     drawFitText(ctx, data.title, cx, box.y + L.titleTop + TITLE * 0.9, box.w, { family: SANS, weight: 700, size: TITLE }, c.ink, 'center', 0.6);
-    drawFitText(ctx, metaLine(data, false), cx, box.y + L.metaTop + META * 0.9, box.w, { family: SANS, weight: 400, size: META }, c.muted, 'center');
+    drawFitText(ctx, metaLine(data), cx, box.y + L.metaTop + META * 0.9, box.w, { family: SANS, weight: 400, size: META }, c.muted, 'center');
 
     if (L.legend) {
       drawZoneLegend(ctx, zoneItems(data, opts.theme), box.x, box.y + L.legendTop + LEGEND * 0.9, box.w, { size: LEGEND, ink: c.ink, muted: c.muted, family: SANS, align: 'center' });

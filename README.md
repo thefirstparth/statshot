@@ -50,10 +50,10 @@ No file yet? Tap **Try a sample workout** on the home screen.
 
 | Design | What it is |
 | --- | --- |
-| **Summary** | Big title, your stats in tidy tiles, and your heart rate coloured by zone. |
+| **Summary** | Big title, your stats as one connected group with a shape for each, and your heart rate coloured by zone. |
 | **Hero number** | One big number, and you pick which: time, energy, average or peak heart rate. |
 | **Heart trace** | Your heart rate as one big line, coloured by zone, with the average marked. |
-| **Zones** | A donut of the time you spent in each heart-rate zone. |
+| **Zones** | A wavy ring of the time you spent in each heart-rate zone, with your time at moderate or harder in the middle. |
 | **Messages** | Your workout as a text bubble. |
 | **Receipt** | A shop receipt itemised by zone, with your heart rate printed as the barcode. |
 | **Editorial** | Your session as a magazine cover, with cover lines written from your numbers. |
