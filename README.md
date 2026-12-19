@@ -46,7 +46,7 @@ No file yet? Tap **Try a sample workout** on the home screen.
 
 ## The designs
 
-<p align="center"><img src="docs/designs.png" alt="Eight of the eleven designs: Summary, Heart trace, Hero number, Receipt, Editorial, Day dial, Widgets and Zones" width="100%"></p>
+<p align="center"><img src="docs/designs.png" alt="Eight of the eleven designs: Summary, Hero number, Heart trace, Lock screen, Spotlight, Controls, Heartline and Zones" width="100%"></p>
 
 | Design | What it is |
 | --- | --- |
@@ -54,12 +54,12 @@ No file yet? Tap **Try a sample workout** on the home screen.
 | **Hero number** | One big number, and you pick which: time, energy, average or peak heart rate. |
 | **Heart trace** | Your heart rate as one big line, coloured by zone, with the average marked. |
 | **Zones** | A wavy ring of the time you spent in each heart-rate zone, with your time at moderate or harder in the middle. |
-| **Messages** | Your workout as a text bubble. |
-| **Receipt** | A shop receipt itemised by zone, with your heart rate printed as the barcode. |
-| **Editorial** | Your session as a magazine cover, with cover lines written from your numbers. |
+| **Lock screen** | Glass. Your big number set like the lock-screen clock, with your other stats as round widgets. |
+| **Spotlight** | Glass. One huge number on a glass slab, with your heart rate under it. |
+| **Controls** | Glass. Your stats as a Control Centre, with a slider for how much was moderate or harder. |
+| **Heartline** | Glass. Your heart rate as one big glowing line, coloured by zone. |
 | **Sticker pill** | A compact pill to drop on any photo. |
 | **Widgets** | Your stats as a home screen of phone widgets. |
-| **Poster** | Bold type and a giant sport glyph, with the big number of your choice. |
 | **Day dial** | When you played on a 24-hour clock, the arc coloured by how hard you worked. |
 
 Every design comes in **light or dark**, on a **solid or see-through** background, in **Green, Blue, Purple or Mono**, and as **Card only** (the default: cropped tight to the design, best for pasting onto a story or photo) or a full **Story** (1080×1920). Card only and Story are one tap away under the preview. Star up to **five favourites** and they come first (starring a sixth swaps out your oldest).

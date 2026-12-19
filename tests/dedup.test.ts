@@ -92,11 +92,8 @@ describe('no value is printed twice on a card', () => {
               const s = data.stats[k];
               if (s && k !== 'timeRange') tokens.add(s.number);
             }
-            // Several sessions: the card says so (Receipt by one SERVED line per session).
-            if (data.sessionsText) {
-              if (design.id === 'receipt' && stats.includes('timeRange')) expect(texts.filter((t) => t.startsWith('SERVED')).length).toBe(data.sessions.length);
-              else expect(count(texts.map((t) => t.toLowerCase()), data.sessionsText), `drawn: ${JSON.stringify(texts)}`).toBe(1);
-            }
+            // Several sessions: the card says so, once.
+            if (data.sessionsText) expect(count(texts.map((t) => t.toLowerCase()), data.sessionsText), `drawn: ${JSON.stringify(texts)}`).toBe(1);
             const repeated = [...tokens].filter((t) => count(texts, t) > 1);
             expect(repeated, `drawn: ${JSON.stringify(texts)}`).toEqual([]);
             // With Time of day off, nothing on the card says when you played.

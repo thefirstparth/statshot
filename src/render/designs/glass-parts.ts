@@ -1,4 +1,4 @@
-/** Pieces shared by the glass cards (Lock screen, Controls, Lens). */
+/** Pieces shared by the glass cards (Lock screen, Controls, Spotlight, Heartline). */
 import { drawFitText, drawLogo, setFont, type FontSpec } from '../canvas';
 import { SANS } from '../font-faces';
 import { drawGlass, glassAccent, glassInk, makeBackdrop, withHalo, type Backdrop } from '../glass';
@@ -76,9 +76,12 @@ export function hrScale(data: CardData): { min: number; max: number } {
   return { min: lo - span * 0.06, max: hi + span * 0.08 };
 }
 
-/** The heart-rate line in the card's one colour, with an optional hour axis under it. */
+/**
+ * The heart-rate line coloured by zone, like every other card (one line in the picked colour when
+ * zones aren't set up), with an optional hour axis under it.
+ */
 export function drawHrLine(ctx: Ctx, data: CardData, rect: Rect, opts: CardOptions, width: number, axis: number | null): [number, number][] {
-  const pts = drawZoneLine(ctx, data, rect, opts, { lineWidth: width, fill: true, color: glassAccent(opts), scale: hrScale(data) });
+  const pts = drawZoneLine(ctx, data, rect, opts, { lineWidth: width, fill: true, fallback: glassAccent(opts), scale: hrScale(data) });
   if (axis !== null) drawTimeAxis(ctx, data, rect.x, rect.w, axis, { family: SANS, weight: 500, size: 22 }, glassInk(opts).faint, false);
   return pts;
 }

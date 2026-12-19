@@ -63,7 +63,7 @@ export function makeBackdrop(w: number, h: number, opts: CardOptions, crisp?: (c
   return { canvas, blurred: blur(canvas, w, h), w, h };
 }
 
-/** A transparent layer holding only what `paint` draws (for a lens on a see-through card). */
+/** A transparent layer holding only what `paint` draws (Heartline's glow). */
 export function makeLayer(w: number, h: number, paint: (ctx: Ctx) => void): Backdrop {
   const canvas = renderEnv().createCanvas(Math.ceil(w), Math.ceil(h));
   paint(canvas.getContext('2d') as Ctx);
@@ -152,55 +152,6 @@ function rim(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, da
   roundRectPath(ctx, x, y, w, h, r);
   ctx.strokeStyle = dark ? 'rgba(0,0,0,0.4)' : 'rgba(30,36,52,0.07)';
   ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** A clear lens: the crisp backdrop magnified `k`× inside a circle, with a glass rim. */
-export function drawLens(ctx: Ctx, bd: Backdrop | null, ox: number, oy: number, cx: number, cy: number, r: number, k: number, opts: CardOptions): void {
-  const dark = opts.theme === 'dark';
-  const clear = opts.background === 'transparent';
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.shadowColor = dark ? 'rgba(0,0,0,0.45)' : 'rgba(30,36,52,0.16)';
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetY = 14;
-  // On a see-through card the lens stays clear: only a faint tint, so the photo shows through.
-  ctx.fillStyle = clear ? (dark ? 'rgba(20,20,24,0.25)' : 'rgba(255,255,255,0.3)') : glassGround(opts);
-  ctx.fill();
-  ctx.restore();
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-  if (bd) {
-    ctx.translate(cx, cy);
-    ctx.scale(k, k);
-    ctx.translate(-cx, -cy);
-    ctx.drawImage(bd.canvas, ox, oy, bd.w, bd.h);
-  }
-  ctx.restore();
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-  // A little edge brightening and a soft highlight give it thickness without a cartoon shine.
-  const edge = ctx.createRadialGradient(cx, cy, r * 0.75, cx, cy, r);
-  edge.addColorStop(0, 'rgba(255,255,255,0)');
-  edge.addColorStop(1, dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.45)');
-  ctx.fillStyle = edge;
-  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-  ctx.restore();
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
-  const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
-  g.addColorStop(0, `rgba(255,255,255,${dark ? 0.55 : 0.95})`);
-  g.addColorStop(0.5, `rgba(255,255,255,${dark ? 0.1 : 0.4})`);
-  g.addColorStop(1, `rgba(255,255,255,${dark ? 0.25 : 0.8})`);
-  ctx.strokeStyle = g;
-  ctx.lineWidth = 2.5;
   ctx.stroke();
   ctx.restore();
 }

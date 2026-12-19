@@ -103,7 +103,7 @@ describe('render', () => {
               expect(canvas.height).toBe(1920);
             }
             expect(hasInk(canvas, { x: layout.x, y: layout.y, w: Math.floor(layout.box.w * layout.scale), h: Math.floor(layout.box.h * layout.scale) })).toBe(true);
-            if (background === 'transparent' && !(design.id === 'receipt' && size === 'sticker')) {
+            if (background === 'transparent') {
               expect(alphaAt(canvas, 0, 0)).toBe(0);
             }
             if (background === 'solid') expect(alphaAt(canvas, 0, 0)).toBe(255);
@@ -185,7 +185,7 @@ describe('render', () => {
   });
 
   it('is deterministic: the same inputs give identical pixels', async () => {
-    const design = DESIGNS.find((d) => d.id === 'receipt')!;
+    const design = DESIGNS.find((d) => d.id === 'heartline')!;
     const opts = options(stats);
     await prepareCard(design, full, opts);
     const a = renderToNewCanvas(design, full, opts, 'sticker');

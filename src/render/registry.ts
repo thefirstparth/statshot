@@ -1,10 +1,10 @@
+import { controls } from './designs/controls';
 import { dial } from './designs/dial';
-import { editorial } from './designs/editorial';
+import { heartline } from './designs/heartline';
 import { hero } from './designs/hero';
-import { messages } from './designs/messages';
+import { lockscreen } from './designs/lockscreen';
 import { pill } from './designs/pill';
-import { poster } from './designs/poster';
-import { receipt } from './designs/receipt';
+import { spotlight } from './designs/spotlight';
 import { summary } from './designs/summary';
 import { trace } from './designs/trace';
 import { widgets } from './designs/widgets';
@@ -15,7 +15,7 @@ import type { CardDesign } from './types';
 export { ACCENTS, DEFAULT_ACCENT } from './palette';
 
 /** Catalogue order: the five strongest first. Starred favourites jump ahead of all of these. */
-export const DESIGNS: CardDesign[] = [summary, trace, pill, messages, hero, zones, receipt, editorial, widgets, poster, dial];
+export const DESIGNS: CardDesign[] = [summary, hero, trace, lockscreen, spotlight, controls, heartline, zones, pill, widgets, dial];
 
 export function designById(id: string): CardDesign {
   return DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];

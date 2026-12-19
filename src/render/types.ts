@@ -50,7 +50,7 @@ export type ZoneMinutes = {
   maxHr: number;
 };
 
-/** One recorded session, for cards that show sessions separately (Day dial, Receipt). */
+/** One recorded session, for cards that show sessions separately (Day dial, Widgets clock). */
 export type SessionInfo = {
   startMin: number; // minutes after the first session's midnight (can pass 1440 after midnight)
   durationSec: number;
@@ -103,7 +103,7 @@ export type CardOptions = {
   stats: StatKey[]; // ordered, user-selected
   showLogo: boolean; // the small Sweatshot mark
   showGraph: boolean;
-  /** The stat Hero and Poster print huge (falls back to duration when the file lacks it). */
+  /** The stat Hero, Lock screen and Spotlight print huge (falls back to duration when the file lacks it). */
   bigStat: StatKey;
 };
 
@@ -124,7 +124,7 @@ export interface CardDesign {
   /** Text drawn straight on the background (no panel): gets a soft shadow when see-through. */
   floating?: boolean;
   defaultAccent?: string;
-  /** Hero and Poster: the user picks which stat is the big number. */
+  /** Hero, Lock screen and Spotlight: the user picks which stat is the big number. */
   supportsBigStat?: boolean;
   /** Canvas fill when the background is "solid". */
   background(opts: CardOptions): string;

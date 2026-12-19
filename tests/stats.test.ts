@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { availableStats, buildCardData } from '../src/card-data';
 import { exportFilename } from '../src/export/export';
-import { splitRows, statRows, visibleStats } from '../src/render/canvas';
-import { statSentence } from '../src/render/designs/messages';
+import { splitRows, statRows } from '../src/render/canvas';
 import { metaLine, shortPlace } from '../src/render/designs/shared';
-import type { CardOptions, StatItem } from '../src/render/types';
+import type { StatItem } from '../src/render/types';
 import { slugify, sportById, customSportId } from '../src/sports';
 import { DEFAULT_PREFS, loadPrefs, orderDesigns, pushRecent, savePrefs, toggleFavourite } from '../src/state/store';
 import { parseTcx, type HrSample, type Workout } from '../src/tcx/parse';
@@ -221,13 +220,6 @@ describe('card data', () => {
     expect(d.stats.timeRange?.value).toBe('2:02–3:53 AM');
   });
 
-  it('builds the Messages sentence', () => {
-    const opts = { stats: ['duration', 'energy', 'avgHr'] } as CardOptions;
-    // Units are glued to their numbers with no-break spaces so a line never splits "496 / kcal".
-    expect(statSentence(data, visibleStats(data, opts)).replace(/\u00A0/g, ' ')).toBe('1h 51m, 496 kcal, avg 112 bpm'); // the title bubble already says Table tennis
-    expect(statSentence(data, visibleStats(data, opts))).toContain('496\u00A0kcal');
-  });
-
   it('uses custom sports and titles', () => {
     const custom = sportById(customSportId('Bouldering'));
     expect(custom.name).toBe('Bouldering');
@@ -248,9 +240,9 @@ describe('preferences', () => {
   beforeEach(() => localStorage.clear());
 
   it('round-trips through localStorage', () => {
-    savePrefs({ ...DEFAULT_PREFS, designId: 'receipt', age: 41, accent: '#3DDC97' });
+    savePrefs({ ...DEFAULT_PREFS, designId: 'controls', age: 41, accent: '#3DDC97' });
     const p = loadPrefs();
-    expect(p.designId).toBe('receipt');
+    expect(p.designId).toBe('controls');
     expect(p.age).toBe(41);
     expect(p.accent).toBe('#3DDC97');
   });
@@ -276,8 +268,15 @@ describe('preferences', () => {
     expect(DEFAULT_PREFS.favourites).toEqual([]);
     localStorage.setItem('sweatshot:prefs:v1', JSON.stringify({ favourites: ['summary', 'trace', 'pill', 'messages', 'hero'] }));
     expect(loadPrefs().favourites).toEqual([]);
-    localStorage.setItem('sweatshot:prefs:v1', JSON.stringify({ favourites: ['receipt', 'dial'] }));
-    expect(loadPrefs().favourites).toEqual(['receipt', 'dial']);
+    localStorage.setItem('sweatshot:prefs:v1', JSON.stringify({ favourites: ['spotlight', 'dial'] }));
+    expect(loadPrefs().favourites).toEqual(['spotlight', 'dial']);
+  });
+
+  it('drops retired designs (Poster, Editorial, Receipt, Messages) from saved settings', () => {
+    localStorage.setItem('sweatshot:prefs:v1', JSON.stringify({ designId: 'receipt', favourites: ['poster', 'hero', 'messages', 'editorial'] }));
+    const p = loadPrefs();
+    expect(p.designId).toBe('summary');
+    expect(p.favourites).toEqual(['hero']);
   });
 
   it('moves retired sizes and colours back to defaults and keeps a valid big number', () => {
