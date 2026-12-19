@@ -1,6 +1,6 @@
 /**
  * Lock screen (glass): the date, one big number set like the lock-screen clock, a row of round
- * glass widgets in plain ink, and a wide heart-rate widget. The picked colour is only the line.
+ * glass widgets in plain ink, and a wide heart-rate widget. The only colour is the heart-rate line, coloured by zone.
  */
 import { drawFitText, setFont, visibleStats, type FontSpec } from '../canvas';
 import { SANS } from '../font-faces';

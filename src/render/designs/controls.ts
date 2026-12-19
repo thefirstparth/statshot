@@ -1,7 +1,7 @@
 /**
  * Controls (glass): the card as a Control Centre. A four-column grid of glass tiles in plain ink;
  * the lead stat is the one tile that is "on" (filled solid), heart rate is a large module and
- * effort is a brightness-style slider. The picked colour is only the heart-rate line.
+ * effort is a brightness-style slider. The only colour is the heart-rate line, coloured by zone.
  */
 import { drawFitText, roundRectPath, visibleStats } from '../canvas';
 import { measureContext } from '../env';

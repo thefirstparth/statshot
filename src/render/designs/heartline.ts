@@ -1,11 +1,11 @@
 /**
  * Heartline (glass): the Heart trace idea on glass. The heart-rate line is the picture, large
- * and glowing in the picked colour, with a dashed average; the stats sit in glass tiles under it.
+ * and glowing, coloured by zone, with a dashed average; the stats sit in glass tiles under it.
  */
 import { drawFitText, rgba, visibleStats } from '../canvas';
 import { measureContext } from '../env';
 import { SANS } from '../font-faces';
-import { drawGlass, glassAccent, glassGround, glassInk, withHalo } from '../glass';
+import { drawGlass, glassAccent, glassGround, glassInk, makeLayer, withHalo } from '../glass';
 import { drawIconPath } from '../icons';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
 import { cardBackdrop, drawFooter, drawHeader, drawStatValue, hrScale, LOGO, measureHeader, PAD, sharedSize } from './glass-parts';
@@ -49,7 +49,7 @@ function layout(data: CardData, opts: CardOptions) {
 export const heartline: CardDesign = {
   id: 'heartline',
   name: 'Heartline',
-  blurb: 'Your heart rate as one big glowing line',
+  blurb: 'Your heart rate as one big glowing line, coloured by zone',
   needsHr: true,
   supportsAccent: true,
   ownBackdrop: true,
@@ -73,13 +73,18 @@ export const heartline: CardDesign = {
     if (bd) ctx.drawImage(bd.canvas, box.x, box.y, bd.w, bd.h);
     drawHeader(ctx, bd, box, data, opts, box.y + PAD, L.head);
 
-    // The line: a soft glow of its own colour under a crisp stroke, with the average dashed behind it.
+    // The line, coloured by zone: a soft glow of the same colours under a crisp stroke, with the
+    // average dashed behind it.
     drawAverage(ctx, data, rect, rgba(opts.theme === 'dark' ? '#FFFFFF' : '#000000', 0.3));
+    const style = { fallback: accent, scale: hrScale(data) };
+    const local = { ...rect, x: rect.x - box.x, y: rect.y - box.y };
+    const glow = makeLayer(box.w, L.h, (c) => drawZoneLine(c, data, local, opts, { ...style, lineWidth: 16 }));
     ctx.save();
-    ctx.shadowColor = rgba(accent, opts.theme === 'dark' ? 0.55 : 0.18);
-    ctx.shadowBlur = opts.theme === 'dark' ? 28 : 16;
-    drawZoneLine(ctx, data, rect, opts, { lineWidth: 7, fill: true, color: accent, scale: hrScale(data) });
+    ctx.globalAlpha = opts.theme === 'dark' ? 0.75 : 0.35;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(glow.blurred, box.x, box.y, box.w, L.h);
     ctx.restore();
+    drawZoneLine(ctx, data, rect, opts, { ...style, lineWidth: 7, fill: true });
     if (L.axis) withHalo(ctx, opts, () => drawTimeAxis(ctx, data, x, w, baseline(box.y + L.axisTop, AXIS), { family: SANS, weight: 500, size: AXIS }, t.faint, false));
     // Say what the dashed line is; give the number only when it isn't a stat tile already.
     const avg = data.avgHr !== null ? (showsStat(data, opts, 'avgHr') ? 'Dashed line = average' : `Dashed line = average, ${data.stats.avgHr?.value ?? ''}`) : '';
