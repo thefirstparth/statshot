@@ -13,7 +13,7 @@ export type Prefs = {
   theme: Theme; // card theme
   size: SizeKey;
   accent: string | null; // palette key; null → the design's own default
-  bigStat: StatKey; // Hero and Poster's big number
+  bigStat: StatKey; // the big number on Hero, Lock screen and Spotlight
   stats: StatKey[];
   showGraph: boolean;
   showLogo: boolean;
@@ -27,7 +27,7 @@ export type Prefs = {
 };
 
 export const MAX_FAVOURITES = 5;
-/** Stats Hero and Poster can print as the big number. */
+/** Stats Hero, Lock screen and Spotlight can print as the big number. */
 export const BIG_STATS: StatKey[] = ['duration', 'energy', 'avgHr', 'maxHr', 'distance'];
 export const MAX_RECENT_SPORTS = 6;
 
@@ -82,8 +82,9 @@ export function loadPrefs(): Prefs {
   const p: Prefs = { ...DEFAULT_PREFS };
   if (typeof raw.designId === 'string' && ids.has(raw.designId)) p.designId = raw.designId;
   if (Array.isArray(raw.favourites)) {
-    p.favourites = [...new Set(raw.favourites.filter((x): x is string => typeof x === 'string' && ids.has(x)))].slice(0, MAX_FAVOURITES);
-    if (p.favourites.join() === OLD_DEFAULT_FAVOURITES.join()) p.favourites = [];
+    // Compared before retired designs are dropped, so the old pre-starred five are still recognised.
+    if (raw.favourites.join() === OLD_DEFAULT_FAVOURITES.join()) p.favourites = [];
+    else p.favourites = [...new Set(raw.favourites.filter((x): x is string => typeof x === 'string' && ids.has(x)))].slice(0, MAX_FAVOURITES);
   }
   if (raw.background === 'transparent' || raw.background === 'solid') p.background = raw.background;
   if (raw.theme === 'light' || raw.theme === 'dark') p.theme = raw.theme;

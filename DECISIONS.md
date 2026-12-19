@@ -80,19 +80,19 @@ Choices made where the build spec was silent or needed interpreting. Grouped by 
 ## Cards v2
 
 - **Sizes:** only Card only and Story. Saved Post or Square choices fall back to Card only.
-- **Colour:** one picker for every card except Receipt: Green, Blue, Purple, Mono. It replaces the sport-category colours on cards (the sport sticker in the app keeps them). Each colour has a deeper shade for light cards. Zone colours (grey, amber, orange, red) are fixed data colours and don't follow the picker.
+- **Colour:** one picker for every card: Green, Blue, Purple, Mono. It replaces the sport-category colours on cards (the sport sticker in the app keeps them). Each colour has a deeper shade for light cards. Zone colours (grey, amber, orange, red) are fixed data colours and don't follow the picker.
 - **Heart-rate line:** every graph is the same zone-coloured line. Without resting HR and age it is one line in the picked colour. The line is smoothed, so no card puts a peak dot or label on it.
 - **Effort:** the zone stat is "Moderate or harder", in real time (moderate + vigorous + peak). Google-style zone minutes aren't shown, because next to the duration they read as a second, larger time.
 - **No repeats:** a card never prints the same value twice (start or end time, date, any stat number). If the time range is a stat, headers show only the date, and graph labels are dropped when the value is already on the card. `tests/dedup.test.ts` checks every design.
-- **Time of day is opt-in:** a card shows when you played (start, end, clock hours under a graph, Receipt's SERVED lines, Editorial's "morning issue") only when the Time of day stat is on. Headers show just the date (and "N sessions"). With it off, Editorial is "The <Month> issue" and Receipt says "SERVED IN N SESSIONS" when sessions were combined. The Day dial keeps its clock face, since the dial is the design, but drops the printed times. `tests/dedup.test.ts` checks that no other design prints a time.
-- **Big number:** Hero and Poster print the stat chosen under "Big number" (Time, Energy, Avg HR, Peak HR, Distance), with a label above it.
+- **Time of day is opt-in:** a card shows when you played (start, end, clock hours under a graph) only when the Time of day stat is on. Headers show just the date (and "N sessions"). The Day dial keeps its clock face, since the dial is the design, but drops the printed times. `tests/dedup.test.ts` checks that no other design prints a time.
+- **Big number:** Hero, Lock screen and Spotlight print the stat chosen under "Big number" (Time, Energy, Avg HR, Peak HR, Distance), with a label above it.
 
 ## Several sessions on one card
 
 - **Input:** several files at once (picker, drop, Android share), a file with several workouts, or "Add another session" later. A "Your sessions" sheet switches each one on or off. Everything is on by default; if that can't be combined, or the sports differ, only the first (or only the newly added) sessions start on.
 - **Rules:** start = earliest start, end = latest end. Duration, energy and distance add up (playing time, not the span). Heart rate is averaged over playing time (time-weighted), and zones use every sample with the breaks ignored.
 - **Refused:** sessions that overlap by more than a minute (two devices would double the energy), more than 24 h from first start to last end, more than 6 sessions. An identical file (same start and length) is listed once.
-- **Cards:** "N sessions" beside the date, once per card (Receipt: one SERVED line per session). Graphs run on playing time and split at each break with a dashed divider. Day dial and the Widgets clock draw one arc per session at its real time. Editorial's hourly copy is off for combined days, since hours there would span a break.
+- **Cards:** "N sessions" beside the date, once per card. Graphs run on playing time and split at each break with a dashed divider. Day dial and the Widgets clock draw one arc per session at its real time.
 
 ## Material 3 Expressive (Summary, Zones)
 
@@ -103,3 +103,13 @@ Choices made where the build spec was silent or needed interpreting. Grouped by 
 - **Wavy indicators:** Summary's heart-rate panel has a wavy line for the share of playing time at moderate or harder; Zones uses a wavy ring, with short segments drawn smooth. Time without heart rate is the plain track on the ring.
 - **Same ids:** the redesigns keep the `summary` and `zones` ids, so saved favourites and last-used settings carry over.
 - **Tests:** the library's 0.4.0 build has an extensionless import that Node can't resolve, so `vitest.config.ts` inlines it.
+
+## Glass designs (Lock screen, Controls, Spotlight, Heartline)
+
+- **Retired:** Poster, Editorial, Receipt and Messages are gone. A saved design or favourite that names one falls back to Summary or is dropped.
+- **Look:** neutral glass on graphite (dark) or silver (light), Inter throughout, thin rims and soft shadows. The only colour is the heart-rate line, coloured by zone like every other card (the picked colour when zones aren't set up). The picked colour also tints one soft glow behind the content and Spotlight's units.
+- **Backdrop:** a PNG has nothing behind it to blur, so each glass card paints its own: the ground colour plus two soft glows that fade out inside the card. The Story frame is the same ground colour, so on a Story the card has no visible edge (`ownBackdrop` also skips the sport glyph there). Glass panels show that backdrop blurred and slightly magnified. See-through cards have no backdrop; panels become a frosted tint and free-standing text gets a soft halo.
+- **Lock screen:** the big number set like the lock-screen clock, round widgets for up to four stats a row, Time of day as a wide capsule, and a heart-rate widget that adds the time at moderate or harder unless that is already a widget.
+- **Controls:** a four-column grid. The lead stat (Duration if shown) is the one solid "on" tile. Up to two spare stats stack beside the heart-rate module so none sits alone; a brightness-style slider shows the share at moderate or harder.
+- **Spotlight:** the Hero number on a glass slab, units in the picked colour, with a small heart-rate line and dashed average.
+- **Heartline:** the heart-rate line as the picture, with a glow made from a blurred copy of the line (so it follows the zone colours) and a dashed average.

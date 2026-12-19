@@ -1,4 +1,4 @@
-/** Pieces shared by the glass cards (Lock screen, Controls, Lens). */
+/** Pieces shared by the glass cards (Lock screen, Controls, Spotlight, Heartline). */
 import { drawFitText, drawLogo, setFont, type FontSpec } from '../canvas';
 import { SANS } from '../font-faces';
 import { drawGlass, glassAccent, glassInk, makeBackdrop, withHalo, type Backdrop } from '../glass';
