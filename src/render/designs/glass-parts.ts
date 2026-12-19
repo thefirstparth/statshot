@@ -124,3 +124,24 @@ export function drawFooter(ctx: Ctx, box: Rect, opts: CardOptions, top: number):
   if (!opts.showLogo) return;
   withHalo(ctx, opts, () => drawLogo(ctx, box.x + box.w / 2, box.y + top + LOGO * 0.6, LOGO, glassInk(opts).faint, 'center'));
 }
+
+export const PAIR_LABEL = 26;
+export const PAIR_VALUE = 112;
+/** Height of the Duration · Calories row drawn by drawPair. */
+export const PAIR_H = PAIR_LABEL * 1.2 + 10 + PAIR_VALUE * 0.76;
+
+/** Duration and Calories side by side: a small label over each big number, straight on the glass. */
+export function drawPair(ctx: Ctx, pair: StatItem[], x: number, y: number, w: number, opts: CardOptions): void {
+  if (!pair.length) return;
+  const t = glassInk(opts);
+  const gap = 48;
+  const colW = (w - gap * (pair.length - 1)) / pair.length;
+  const size = sharedSize(ctx, pair.map((s) => ({ s, maxW: colW })), PAIR_VALUE, 0.5);
+  withHalo(ctx, opts, () =>
+    pair.forEach((s, i) => {
+      const cx = x + i * (colW + gap);
+      drawFitText(ctx, s.label, cx, y + PAIR_LABEL * 0.93, colW, { family: SANS, weight: 600, size: PAIR_LABEL }, t.muted, 'left', 0.7);
+      drawStatValue(ctx, s, cx - size * 0.03, y + PAIR_H, colW, size, t.ink, t.muted);
+    }),
+  );
+}

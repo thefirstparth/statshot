@@ -1,6 +1,7 @@
 /**
- * Heartline (glass): the Heart trace idea on glass. The heart-rate line is the picture, large
- * and glowing, coloured by zone, with a dashed average; the stats sit in glass tiles under it.
+ * Heartline (glass): the Heart trace idea on glass. Duration and Calories lead, big; then the
+ * heart-rate line is the picture, glowing and coloured by zone, with a dashed average; the other
+ * stats sit in glass tiles under it.
  */
 import { drawFitText, rgba, visibleStats } from '../canvas';
 import { measureContext } from '../env';
@@ -8,15 +9,15 @@ import { SANS } from '../font-faces';
 import { drawGlass, glassAccent, glassGround, glassInk, makeLayer, withHalo } from '../glass';
 import { drawIconPath } from '../icons';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
-import { cardBackdrop, drawFooter, drawHeader, drawStatValue, hrScale, LOGO, measureHeader, PAD, sharedSize } from './glass-parts';
-import { baseline, showsStat, showsTimeStat, STAT_ICONS } from './shared';
+import { cardBackdrop, drawFooter, drawHeader, drawPair, drawStatValue, hrScale, LOGO, measureHeader, PAD, PAIR_H, sharedSize } from './glass-parts';
+import { baseline, leadPair, showsStat, showsTimeStat, STAT_ICONS } from './shared';
 import { drawAverage } from './spotlight';
 import { drawTimeAxis, hourTicks } from './trace';
 import { drawZoneLine } from '../zone-graph';
 
 type Ctx = CanvasRenderingContext2D;
 
-const LINE = 420;
+const LINE = 360;
 const AXIS = 22;
 const CAPTION = 24;
 const TILE_H = 168;
@@ -31,19 +32,22 @@ function rowsOf(stats: StatItem[]): StatItem[][] {
 
 function layout(data: CardData, opts: CardOptions) {
   const head = measureHeader(measureContext(), data, 920 - PAD * 2);
-  const lineTop = PAD + head.h + 56;
+  // Duration and Calories first, big; then the line; the other stats in tiles.
+  const pair = leadPair(data, opts);
+  const pairTop = PAD + head.h + 48;
+  const lineTop = (pair.length ? pairTop + PAIR_H : PAD + head.h) + 56;
   let y = lineTop + LINE;
   const axis = showsTimeStat(data, opts) && hourTicks(data).length > 0;
   const axisTop = y + 16;
   if (axis) y = axisTop + AXIS * 1.2;
   const capTop = y + 18;
   y = capTop + CAPTION * 1.2;
-  const rows = rowsOf(visibleStats(data, opts));
+  const rows = rowsOf(visibleStats(data, opts).filter((s) => !pair.includes(s)));
   const tilesTop = y + 44;
   if (rows.length) y = tilesTop + rows.length * TILE_H + (rows.length - 1) * GAP;
   const logoTop = y + 44;
   if (opts.showLogo) y = logoTop + LOGO * 1.2;
-  return { head, lineTop, axis, axisTop, capTop, rows, tilesTop, logoTop, h: y + PAD };
+  return { head, pair, pairTop, lineTop, axis, axisTop, capTop, rows, tilesTop, logoTop, h: y + PAD };
 }
 
 export const heartline: CardDesign = {
@@ -72,6 +76,7 @@ export const heartline: CardDesign = {
     const bd = cardBackdrop(box, L.h, opts);
     if (bd) ctx.drawImage(bd.canvas, box.x, box.y, bd.w, bd.h);
     drawHeader(ctx, bd, box, data, opts, box.y + PAD, L.head);
+    drawPair(ctx, L.pair, x, box.y + L.pairTop, w, opts);
 
     // The line, coloured by zone: a soft glow of the same colours under a crisp stroke, with the
     // average dashed behind it.

@@ -174,3 +174,14 @@ export function shortPlace(data: CardData, max = 26): string {
   if (head && Array.from(head).length <= max) return head;
   return chars.slice(0, max - 1).join('').trimEnd() + '…';
 }
+
+/** Duration and Calories, the two numbers a card leads with, when they're among its stats (duration first). */
+export function leadPair(data: CardData, opts: CardOptions): StatItem[] {
+  const shown = visibleStats(data, opts);
+  return (['duration', 'energy'] as StatKey[]).map((k) => shown.find((s) => s.key === k)).filter((s): s is StatItem => !!s);
+}
+
+/** The card's other stats: everything shown except Duration and Calories (and `skip`), in the user's order. */
+export function afterPair(data: CardData, opts: CardOptions, skip: StatKey[] = []): StatItem[] {
+  return visibleStats(data, opts).filter((s) => s.key !== 'duration' && s.key !== 'energy' && !skip.includes(s.key));
+}

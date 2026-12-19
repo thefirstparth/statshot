@@ -5,7 +5,7 @@ import { drawIconPath } from '../icons';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem, StatKey } from '../types';
 import { CATEGORY_SHAPES, sportById } from '../../sports';
 import { accentInk, accentTones } from '../palette';
-import { shortPlace } from './shared';
+import { leadPair, shortPlace } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -87,6 +87,11 @@ const CHIP_ICON = 50;
 const CHIP_GAP = 12;
 const VALUE: FontSpec = { family: SANS, weight: 700, size: 52 };
 const UNIT: FontSpec = { family: SANS, weight: 400, size: 34 };
+// Duration and Calories: bigger chips on their own first row.
+const BIG_H = 148;
+const BIG_ICON = 64;
+const BIG_VALUE: FontSpec = { family: SANS, weight: 800, size: 78 };
+const BIG_UNIT: FontSpec = { family: SANS, weight: 500, size: 42 };
 const ROW_GAP = 16;
 const STACK_GAP = 24;
 const LOGO_H = 64;
@@ -117,17 +122,19 @@ function chipUnit(s: StatItem): string {
   }
 }
 
-type Chip = { item: StatItem; value: string; valueSize: number; unit: string; w: number };
+type Chip = { item: StatItem; value: string; valueSize: number; unit: string; w: number; big: boolean };
 
-function chipFor(ctx: Ctx, item: StatItem, maxW: number): Chip {
+function chipFor(ctx: Ctx, item: StatItem, maxW: number, big = false): Chip {
   const unit = chipUnit(item);
-  setFont(ctx, UNIT);
+  setFont(ctx, big ? BIG_UNIT : UNIT);
   const unitW = unit ? ctx.measureText(unit).width + 12 : 0;
-  const fixed = CHIP_PAD_L + CHIP_ICON + CHIP_GAP + unitW + CHIP_PAD_R;
-  const v = fitText(ctx, item.number, maxW - fixed, VALUE, 0.7);
+  const fixed = CHIP_PAD_L + (big ? BIG_ICON + 16 : CHIP_ICON + CHIP_GAP) + unitW + CHIP_PAD_R + (big ? 8 : 0);
+  const v = fitText(ctx, item.number, maxW - fixed, big ? BIG_VALUE : VALUE, 0.6);
   const valueW = ctx.measureText(v.text).width;
-  return { item, value: v.text, valueSize: v.size, unit, w: Math.ceil(fixed + valueW) };
+  return { item, value: v.text, valueSize: v.size, unit, w: Math.ceil(fixed + valueW), big };
 }
+
+const chipH = (row: Chip[]) => (row[0]?.big ? BIG_H : CHIP_H);
 
 function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   const textMax = width - MAIN_PAD_L - STICKER - MAIN_GAP - MAIN_PAD_R;
@@ -139,16 +146,22 @@ function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   const lineW = ctx.measureText(line.text).width;
   const mainW = Math.ceil(MAIN_PAD_L + STICKER + MAIN_GAP + Math.max(headingW, lineW) + MAIN_PAD_R);
 
-  const chips = visibleStats(data, opts).map((s) => chipFor(ctx, s, width));
+  const pair = leadPair(data, opts);
   const rowW = (row: Chip[]) => row.reduce((a, c) => a + c.w, 0) + ROW_GAP * (row.length - 1);
+  // The big pair shares the first row (the values shrink a little if they must), then the rest as before.
+  const bigRows: Chip[][] = pair.length ? [pair.map((s) => chipFor(ctx, s, (width - ROW_GAP * (pair.length - 1)) / pair.length, true))] : [];
+  const chips = visibleStats(data, opts)
+    .filter((s) => !pair.includes(s))
+    .map((s) => chipFor(ctx, s, width));
   let rows: Chip[][] = [];
   for (let per = Math.min(3, chips.length); per >= 1; per--) {
     rows = splitRows(chips, per);
     if (rows.every((r) => rowW(r) <= width)) break;
   }
+  rows = [...bigRows, ...rows];
 
   const chipsTop = TOP + MAIN_H + STACK_GAP;
-  const chipsH = rows.length ? rows.length * CHIP_H + (rows.length - 1) * ROW_GAP : 0;
+  const chipsH = rows.length ? rows.reduce((a, r) => a + chipH(r), 0) + (rows.length - 1) * ROW_GAP : 0;
   const logoTop = chipsTop + chipsH + (rows.length ? STACK_GAP : 0);
   const end = opts.showLogo ? logoTop + LOGO_H : chipsTop + chipsH - (rows.length ? 0 : STACK_GAP);
   return { heading, line, mainW, rows, rowW, chipsTop, logoTop, h: end + BOTTOM };
@@ -204,31 +217,34 @@ export const pill: CardDesign = {
     ctx.fillText(L.line.text, tx, top + L.heading.size * 1.05 + 4 + L.line.size * 0.92);
 
     // Stat chips, centred rows.
-    L.rows.forEach((row, r) => {
-      const y = box.y + L.chipsTop + r * (CHIP_H + ROW_GAP);
+    let y = box.y + L.chipsTop;
+    for (const row of L.rows) {
+      const h = chipH(row);
       let x = Math.round(cx - L.rowW(row) / 2);
       for (const c of row) {
         shadowed(ctx, 24, 8, 0.16, () => {
-          roundRectPath(ctx, x, y, c.w, CHIP_H, CHIP_H / 2);
+          roundRectPath(ctx, x, y, c.w, h, h / 2);
           ctx.fillStyle = p.surface;
           ctx.fill();
         });
-        drawGlyph(ctx, STAT_GLYPHS[c.item.key], p.icon, x + CHIP_PAD_L, y + (CHIP_H - CHIP_ICON) / 2, CHIP_ICON);
-        let vx = x + CHIP_PAD_L + CHIP_ICON + CHIP_GAP;
-        const base = y + CHIP_H / 2 + VALUE.size * 0.36;
-        setFont(ctx, { ...VALUE, size: c.valueSize });
+        const icon = c.big ? BIG_ICON : CHIP_ICON;
+        drawGlyph(ctx, STAT_GLYPHS[c.item.key], p.icon, x + CHIP_PAD_L + (c.big ? 8 : 0), y + (h - icon) / 2, icon);
+        let vx = x + CHIP_PAD_L + (c.big ? 8 + icon + 16 : icon + CHIP_GAP);
+        const base = y + h / 2 + (c.big ? BIG_VALUE : VALUE).size * 0.36;
+        setFont(ctx, { ...(c.big ? BIG_VALUE : VALUE), size: c.valueSize });
         ctx.fillStyle = p.ink;
         ctx.textAlign = 'left';
         ctx.fillText(c.value, vx, base);
         vx += ctx.measureText(c.value).width + 12;
         if (c.unit) {
-          setFont(ctx, UNIT);
+          setFont(ctx, c.big ? BIG_UNIT : UNIT);
           ctx.fillStyle = p.muted;
           ctx.fillText(c.unit, vx, base);
         }
         x += c.w + ROW_GAP;
       }
-    });
+      y += h + ROW_GAP;
+    }
 
     // Small Sweatshot tag.
     if (opts.showLogo) {

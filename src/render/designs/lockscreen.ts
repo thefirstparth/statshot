@@ -1,5 +1,5 @@
 /**
- * Lock screen (glass): the date, one big number set like the lock-screen clock, a row of round
+ * Lock screen (glass): the date, the duration set like the lock-screen clock with calories under it, a row of round
  * glass widgets in plain ink, and a wide heart-rate widget. The only colour is the heart-rate line, coloured by zone.
  */
 import { drawFitText, setFont, visibleStats, type FontSpec } from '../canvas';
@@ -8,7 +8,7 @@ import { drawGlass, glassGround, glassInk, withHalo, type Backdrop } from '../gl
 import { drawIconPath } from '../icons';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
 import { cardBackdrop, drawFooter, drawHrLine, drawStatValue, LOGO, PAD } from './glass-parts';
-import { baseline, showsStat, showsTimeStat, STAT_ICONS } from './shared';
+import { baseline, leadPair, showsStat, showsTimeStat, STAT_ICONS } from './shared';
 import { hourTicks, valueParts } from './trace';
 
 type Ctx = CanvasRenderingContext2D;
@@ -17,6 +17,7 @@ const TOP = 80;
 const DATE = 34;
 const HERO = 210;
 const CAPTION = 30;
+const SECOND = 96; // calories, under the big duration
 const D = 172;
 const W_GAP = 40;
 const W_LABEL = 24;
@@ -57,8 +58,11 @@ function rowsOf<T>(items: T[]): T[][] {
 }
 
 function layout(data: CardData, opts: CardOptions) {
-  const hero = data.stats[opts.bigStat] ?? data.stats.duration;
-  const rest = visibleStats(data, opts).filter((s) => s.key !== hero?.key);
+  // Duration is the clock; Calories sits right under it. The rest become round widgets.
+  const pair = leadPair(data, opts);
+  const hero = pair[0] ?? visibleStats(data, opts)[0];
+  const second = pair[1];
+  const rest = visibleStats(data, opts).filter((s) => s !== hero && s !== second);
   const round = rowsOf(rest.filter((s) => s.key !== 'timeRange'));
   const wide = rest.find((s) => s.key === 'timeRange');
   let y = TOP;
@@ -66,6 +70,8 @@ function layout(data: CardData, opts: CardOptions) {
   y += DATE * 1.2 + 18;
   const heroTop = y;
   if (hero) y += HERO * 0.8;
+  const secondTop = y + 26;
+  if (second) y = secondTop + SECOND * 0.8;
   const captionTop = y + 30;
   y = captionTop + CAPTION * 1.2;
   const roundTop = y + 64;
@@ -79,10 +85,10 @@ function layout(data: CardData, opts: CardOptions) {
   if (graph) y = hrTop + hrH;
   const logoTop = y + 48;
   if (opts.showLogo) y = logoTop + LOGO * 1.2;
-  return { hero, round, wide, dateTop, heroTop, captionTop, roundTop, wideTop, graph, axis, hrTop, hrH, logoTop, h: y + PAD };
+  return { hero, second, secondTop, round, wide, dateTop, heroTop, captionTop, roundTop, wideTop, graph, axis, hrTop, hrH, logoTop, h: y + PAD };
 }
 
-function drawHero(ctx: Ctx, item: StatItem, cx: number, base: number, maxW: number, ink: string, muted: string): void {
+function drawHero(ctx: Ctx, item: StatItem, cx: number, base: number, maxW: number, ink: string, muted: string, max = HERO): void {
   const parts = heroParts(item);
   const measure = (size: number) => {
     let w = 0;
@@ -97,7 +103,7 @@ function drawHero(ctx: Ctx, item: StatItem, cx: number, base: number, maxW: numb
     });
     return w;
   };
-  const size = Math.min(HERO, Math.floor((HERO * maxW) / measure(HERO)));
+  const size = Math.min(max, Math.floor((max * maxW) / measure(max)));
   let x = cx - measure(size) / 2;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -132,10 +138,9 @@ function roundWidget(ctx: Ctx, bd: Backdrop | null, box: Rect, s: StatItem, cx: 
 export const lockscreen: CardDesign = {
   id: 'lockscreen',
   name: 'Lock screen',
-  blurb: 'One big number like the clock, with glass widgets',
+  blurb: 'Duration like the clock, calories under it',
   supportsAccent: true,
   supportsGraph: true,
-  supportsBigStat: true,
   ownBackdrop: true,
 
   background(opts) {
@@ -157,8 +162,10 @@ export const lockscreen: CardDesign = {
     withHalo(ctx, opts, () => {
       drawFitText(ctx, dateLine(data), cx, baseline(box.y + L.dateTop, DATE), inner, { family: SANS, weight: 600, size: DATE }, t.muted, 'center', 0.7);
       if (L.hero) drawHero(ctx, L.hero, cx, box.y + L.heroTop + HERO * 0.76, inner, t.ink, t.muted);
-      // "Pickleball · Duration": what the big number is.
-      const caption = [data.title, L.hero?.label].filter(Boolean).join(' · ');
+      if (L.second) drawHero(ctx, L.second, cx, box.y + L.secondTop + SECOND * 0.76, inner, t.ink, t.muted, SECOND);
+      // The units say what the two numbers are; the caption names the sport (and the number when it isn't obvious).
+      const obvious = L.hero?.key === 'duration' || L.hero?.key === 'energy';
+      const caption = [data.title, obvious ? '' : L.hero?.label].filter(Boolean).join(' · ');
       const cf: FontSpec = { family: SANS, weight: 500, size: CAPTION };
       setFont(ctx, cf);
       const cw = Math.min(inner - 48, ctx.measureText(caption).width);

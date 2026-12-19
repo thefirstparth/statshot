@@ -5,7 +5,7 @@ import { drawIconPath } from '../icons';
 import { accentInk } from '../palette';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
 import { drawZoneLegend, graphDomain, drawZoneLine, zoneItems, type ZoneItem } from '../zone-graph';
-import { baseline, metaLine, showsStat, showsTimeStat } from './shared';
+import { baseline, leadPair, metaLine, showsStat, showsTimeStat } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -153,7 +153,7 @@ const HEAD = 72;
 const SUB = 34;
 const ICON = 92;
 const CHART_GAP = 28;
-const CHART_H = 500;
+const CHART_H = 440;
 const AXIS = 24;
 const AXIS_GAP = 16;
 const LEGEND = 24;
@@ -161,6 +161,7 @@ const LEGEND_GAP = 20;
 const STATS_GAP = 44;
 const LABEL = 30;
 const VALUE: ValueStyle = { size: 64, unitRatio: 0.47 };
+const PAIR: ValueStyle = { size: 112, unitRatio: 0.4, weight: 800 };
 const ROW_GAP = 36;
 const LOGO = 26;
 const RADIUS = 64;
@@ -181,21 +182,25 @@ function rows2<T>(items: T[]): T[][] {
 function layout(ctx: Ctx, width: number, data: CardData, opts: CardOptions) {
   const head = titleLines(ctx, data.title, width - PAD * 2 - ICON - 24, headFont, 2);
   const headH = head.lines.length * head.size * 1.08 + 14 + SUB * 1.2;
-  const chartTop = TOP + Math.max(headH, ICON) + CHART_GAP;
+  // Duration and Calories, big, between the title and the line; the other stats stay below it.
+  const pair = leadPair(data, opts);
+  const pairTop = TOP + Math.max(headH, ICON) + 40;
+  const pairH = LABEL * 1.2 + 12 + PAIR.size * 0.78;
+  const chartTop = (pair.length ? pairTop + pairH : TOP + Math.max(headH, ICON)) + CHART_GAP;
   const axis = showsTimeStat(data, opts) && hourTicks(data).length > 0;
   const axisTop = chartTop + CHART_H + AXIS_GAP;
   const axisEnd = axis ? axisTop + AXIS * 1.2 : chartTop + CHART_H;
   const legend = legendItems(data, opts);
   const legendTop = axisEnd + LEGEND_GAP;
   const afterAxis = legend.length > 0 ? legendTop + LEGEND * 1.2 : axisEnd;
-  const rows = rows2(visibleStats(data, opts));
+  const rows = rows2(visibleStats(data, opts).filter((s) => !pair.includes(s)));
   const statsTop = afterAxis + STATS_GAP;
   const rowH = LABEL * 1.2 + 12 + VALUE.size;
   const statsH = rows.length * rowH + Math.max(0, rows.length - 1) * ROW_GAP;
   let h = statsTop + statsH;
   const logoTop = h + 44;
   h = opts.showLogo ? logoTop + LOGO * 1.2 + BOTTOM : h + BOTTOM + 8;
-  return { head, chartTop, axis, axisTop, legend, legendTop, rows, statsTop, rowH, logoTop, h };
+  return { head, pair, pairTop, chartTop, axis, axisTop, legend, legendTop, rows, statsTop, rowH, logoTop, h };
 }
 
 export const trace: CardDesign = {
@@ -232,6 +237,18 @@ export const trace: CardDesign = {
     y += 14;
     drawFitText(ctx, metaLine(data), x0 + PAD, baseline(y, SUB), headW, { family: SANS, weight: 400, size: SUB }, p.muted, 'left', 0.7);
     drawIconPath(ctx, data.sportIcon, accent, x0 + box.w - PAD - ICON, y0 + TOP, ICON);
+
+    if (L.pair.length) {
+      const colW = (box.w - PAD * 2) / 2;
+      const pmax = colW - 24;
+      const psize = sharedValueSize(ctx, L.pair.map((item) => ({ item, maxW: pmax })), PAIR, 0.5);
+      L.pair.forEach((item, i) => {
+        const cx = x0 + PAD + i * colW;
+        const top = y0 + L.pairTop;
+        drawFitText(ctx, item.label, cx, baseline(top, LABEL), pmax, { family: SANS, size: LABEL }, p.muted, 'left', 0.7);
+        drawValue(ctx, item, cx - psize * 0.03, top + LABEL * 1.2 + 12 + PAIR.size * 0.76, pmax, psize, PAIR, p.ink, p.muted);
+      });
+    }
 
     // Chart, full bleed inside the card.
     const series = data.hrSeries;

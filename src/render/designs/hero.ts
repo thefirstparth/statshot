@@ -31,12 +31,12 @@ const SEC_ROW_GAP = 44;
 const SEC_COL_GAP = 36;
 const LOGO = 24;
 
-const FONT_TITLE: FontSpec = { family: SANS, weight: 600, size: TITLE };
-const FONT_SUB: FontSpec = { family: SANS, weight: 400, size: SUB };
-const FONT_LABEL: FontSpec = { family: SANS, weight: 600, size: LABEL };
-const FONT_SEC_LABEL: FontSpec = { family: SANS, weight: 500, size: SEC_LABEL };
+export const FONT_TITLE: FontSpec = { family: SANS, weight: 600, size: TITLE };
+export const FONT_SUB: FontSpec = { family: SANS, weight: 400, size: SUB };
+export const FONT_LABEL: FontSpec = { family: SANS, weight: 600, size: LABEL };
+export const FONT_SEC_LABEL: FontSpec = { family: SANS, weight: 500, size: SEC_LABEL };
 
-function colors(opts: CardOptions) {
+export function colors(opts: CardOptions) {
   return opts.theme === 'dark'
     ? { ink: '#FFFFFF', muted: 'rgba(255,255,255,0.6)', avgLine: 'rgba(255,255,255,0.3)' }
     : { ink: '#15171A', muted: 'rgba(21,23,26,0.6)', avgLine: 'rgba(21,23,26,0.3)' };
@@ -48,7 +48,7 @@ function bigItem(data: CardData, opts: CardOptions): StatItem | undefined {
 }
 
 /** "2h 53m" → [["2","h"],["53","m"]]; "1030" + "kcal" → [["1030","kcal"]]. */
-function bigParts(item: StatItem): [string, string][] {
+export function bigParts(item: StatItem): [string, string][] {
   if (item.unit) return [[item.number, item.unit]];
   const parts = [...item.number.matchAll(/(\d+)\s*([hms])/g)].map((m) => [m[1], m[2]] as [string, string]);
   return parts.length && parts.map((p) => p.join('')).join(' ') === item.number ? parts : [[item.number, '']];
@@ -59,10 +59,10 @@ function secondary(data: CardData, opts: CardOptions, big: StatItem | undefined)
   return visibleStats(data, opts).filter((s) => s.key !== big?.key && s.key !== 'timeRange');
 }
 
-const hasTrace = (data: CardData, opts: CardOptions) => opts.showGraph && data.hrSeries.length > 1;
+export const hasTrace = (data: CardData, opts: CardOptions) => opts.showGraph && data.hrSeries.length > 1;
 
 /** Header text block: title (one or two lines) and the date · time range line (place may wrap below). */
-function header(ctx: Ctx, data: CardData, opts: CardOptions, tw: number) {
+export function header(ctx: Ctx, data: CardData, opts: CardOptions, tw: number) {
   setFont(ctx, FONT_TITLE);
   let titleSize = TITLE;
   let title = [data.title];
@@ -108,28 +108,35 @@ function layout(data: CardData, opts: CardOptions, w: number) {
   return { tw, head, headH, big, labelTop, bigBase, trace, traceTop, rows, secTop, rowH, logoTop, h: y };
 }
 
-/** Draws the big number with small units on the same baseline; scales the group down to fit. */
-function drawBig(ctx: Ctx, item: StatItem, x: number, by: number, maxW: number, ink: string, unitInk: string): void {
+/** Lays out a big number with small units at `size`: pieces and total width. */
+function measureBigAt(ctx: Ctx, item: StatItem, size: number) {
   const parts = bigParts(item);
   const duration = parts.length > 0 && parts.every(([, u]) => u.length === 1);
   const unitK = duration ? BIG_UNIT_HM : BIG_UNIT;
-  const measure = (size: number) => {
-    const num: FontSpec = { family: DISPLAY, weight: 800, size };
-    const unit: FontSpec = { family: SANS, weight: 700, size: size * unitK };
-    const pieces = parts.map(([n, u]) => {
-      setFont(ctx, num);
-      const nw = ctx.measureText(n).width;
-      setFont(ctx, unit);
-      const uw = u ? ctx.measureText(u).width : 0;
-      const gap = u ? size * (u.length > 1 ? 0.06 : 0.015) : 0;
-      return { n, u, nw, uw, gap };
-    });
-    const space = size * 0.2;
-    const total = pieces.reduce((s, p) => s + p.nw + p.gap + p.uw, 0) + space * (pieces.length - 1);
-    return { num, unit, pieces, space, total };
-  };
-  let m = measure(BIG);
-  if (m.total > maxW) m = measure(BIG * (maxW / m.total));
+  const num: FontSpec = { family: DISPLAY, weight: 800, size };
+  const unit: FontSpec = { family: SANS, weight: 700, size: size * unitK };
+  const pieces = parts.map(([n, u]) => {
+    setFont(ctx, num);
+    const nw = ctx.measureText(n).width;
+    setFont(ctx, unit);
+    const uw = u ? ctx.measureText(u).width : 0;
+    const gap = u ? size * (u.length > 1 ? 0.06 : 0.015) : 0;
+    return { n, u, nw, uw, gap };
+  });
+  const space = size * 0.2;
+  const total = pieces.reduce((s, p) => s + p.nw + p.gap + p.uw, 0) + space * (pieces.length - 1);
+  return { num, unit, pieces, space, total };
+}
+
+/** Width of the big number group at `size`. */
+export function bigWidth(ctx: Ctx, item: StatItem, size = BIG): number {
+  return measureBigAt(ctx, item, size).total;
+}
+
+/** Draws the big number with small units on the same baseline; scales the group down to fit. */
+export function drawBig(ctx: Ctx, item: StatItem, x: number, by: number, maxW: number, ink: string, unitInk: string, size = BIG): void {
+  let m = measureBigAt(ctx, item, size);
+  if (m.total > maxW) m = measureBigAt(ctx, item, size * (maxW / m.total));
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   let cx = x - m.num.size * 0.02;
@@ -149,7 +156,7 @@ function drawBig(ctx: Ctx, item: StatItem, x: number, by: number, maxW: number, 
 }
 
 /** Uppercase label with a little tracking (drawn per character so it works without letterSpacing). */
-function drawTracked(ctx: Ctx, text: string, x: number, y: number, maxW: number, f: FontSpec, color: string): void {
+export function drawTracked(ctx: Ctx, text: string, x: number, y: number, maxW: number, f: FontSpec, color: string): void {
   setFont(ctx, f);
   const chars = Array.from(text);
   const width = (track: number) => chars.reduce((s, c) => s + ctx.measureText(c).width, 0) + track * (chars.length - 1);
@@ -170,7 +177,7 @@ function drawTracked(ctx: Ctx, text: string, x: number, y: number, maxW: number,
 }
 
 /** Secondary value: number plus a small muted unit (durations print as they are). */
-function secWidth(ctx: Ctx, item: StatItem, size: number): number {
+export function secWidth(ctx: Ctx, item: StatItem, size: number): number {
   setFont(ctx, { family: DISPLAY, weight: 700, size });
   let w = ctx.measureText(item.unit ? item.number : item.value).width;
   if (item.unit) {
@@ -180,7 +187,7 @@ function secWidth(ctx: Ctx, item: StatItem, size: number): number {
   return w;
 }
 
-function drawSec(ctx: Ctx, item: StatItem, x: number, by: number, size: number, ink: string, muted: string): void {
+export function drawSec(ctx: Ctx, item: StatItem, x: number, by: number, size: number, ink: string, muted: string): void {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   setFont(ctx, { family: DISPLAY, weight: 700, size });

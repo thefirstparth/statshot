@@ -4,7 +4,7 @@ import { accentInk, zoneColors } from '../palette';
 import { hrrZone } from '../../tcx/stats';
 import { drawZoneLegend, zoneItems } from '../zone-graph';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
-import { drawSportBadge, metaLine, showsTimeStat } from './shared';
+import { drawSportBadge, metaLine, showsStat, showsTimeStat } from './shared';
 
 const DIAL = 780;
 const BADGE = 116;
@@ -26,9 +26,9 @@ function colors(opts: CardOptions) {
     : { ink: '#1A1C1E', muted: 'rgba(26,28,30,0.62)', track: 'rgba(0,0,0,0.09)', tick: 'rgba(0,0,0,0.28)', faint: 'rgba(0,0,0,0.38)' };
 }
 
-/** The stats row: everything but duration and the time range (both in the centre) and effort (the legend covers it). */
+/** The stats row: everything but duration, calories and the time range (all in the centre) and effort (the legend covers it). */
 function extras(data: CardData, opts: CardOptions): StatItem[] {
-  return visibleStats(data, opts).filter((s) => s.key !== 'duration' && s.key !== 'timeRange' && s.key !== 'zoneMin');
+  return visibleStats(data, opts).filter((s) => s.key !== 'duration' && s.key !== 'energy' && s.key !== 'timeRange' && s.key !== 'zoneMin');
 }
 
 function layout(data: CardData, opts: CardOptions) {
@@ -245,10 +245,21 @@ export const dial: CardDesign = {
       ctx.restore();
     }
 
-    // Centre: sport sticker, duration, and the time range when Time of day is on.
+    // Centre: sport sticker, duration, calories, and the time range when Time of day is on.
     drawSportBadge(ctx, data, cx - BADGE / 2, cy - 196, BADGE, opts);
     drawFitText(ctx, data.stats.duration?.value ?? '', cx, cy + 62, R * 1.1, { family: DISPLAY, weight: 800, size: 124 }, c.ink, 'center', 0.5);
-    if (showsTimeStat(data, opts)) drawFitText(ctx, data.stats.timeRange?.value ?? '', cx, cy + 128, R * 1.2, { family: MONO, weight: 400, size: 36 }, c.muted, 'center', 0.7);
+    // Calories right under the duration, a size down; the time range under both.
+    const kcal = showsStat(data, opts, 'energy') ? data.stats.energy : undefined;
+    if (kcal) {
+      setFont(ctx, { family: DISPLAY, weight: 800, size: 72 });
+      const nw = ctx.measureText(kcal.number).width;
+      setFont(ctx, { family: SANS, weight: 600, size: 34 });
+      const uw = ctx.measureText(kcal.unit).width + 10;
+      const left = cx - (nw + uw) / 2;
+      drawFitText(ctx, kcal.number, left, cy + 146, R * 1.1, { family: DISPLAY, weight: 800, size: 72 }, c.ink, 'left', 0.5);
+      drawFitText(ctx, kcal.unit, left + nw + 10, cy + 146, uw, { family: SANS, weight: 600, size: 34 }, c.muted, 'left', 0.5);
+    }
+    if (showsTimeStat(data, opts)) drawFitText(ctx, data.stats.timeRange?.value ?? '', cx, cy + (kcal ? 206 : 128), R * 1.2, { family: MONO, weight: 400, size: 36 }, c.muted, 'center', 0.7);
 
     // Below the dial: title, date (the centre has the times), zone legend, stats.
     drawFitText(ctx, data.title, cx, box.y + L.titleTop + TITLE * 0.9, box.w, { family: SANS, weight: 700, size: TITLE }, c.ink, 'center', 0.6);

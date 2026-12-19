@@ -1,6 +1,6 @@
 /**
  * Summary, Material 3 Expressive: the title with a shaped sport badge, the stats as one connected
- * group (the lead stat in a filled container, each stat with its own shape), and the heart rate
+ * group (Duration and Calories side by side in filled containers, each stat with its own shape), and the heart rate
  * with a wavy indicator for the share of time at moderate effort or harder.
  */
 import { drawFitText, drawLogo, roundRectPath, setFont, visibleStats, type FontSpec } from '../canvas';
@@ -11,7 +11,7 @@ import { cornersPath, fillM3Shape, m3Colors, wavyLine, type M3Colors, type M3Sha
 import type { CardData, CardDesign, CardOptions, Rect, StatItem, StatKey } from '../types';
 import { drawZoneLegend, drawZoneLine } from '../zone-graph';
 import { connected, drawHeader, LOGO, measureHeader, OUTER, SEAM } from './m3-parts';
-import { baseline, showsTimeStat, STAT_ICONS } from './shared';
+import { baseline, leadPair, showsTimeStat, STAT_ICONS } from './shared';
 import { drawTimeAxis, hourTicks, legendItems, valueParts } from './trace';
 
 type Ctx = CanvasRenderingContext2D;
@@ -47,13 +47,19 @@ const WAVE = 46;
 function layout(data: CardData, opts: CardOptions) {
   const ctx = measureContext();
   const stats = visibleStats(data, opts);
-  const lead = stats.find((s) => s.key === 'duration') ?? stats[0];
-  const rest = stats.filter((s) => s !== lead);
+  // Duration and Calories lead, side by side in filled containers; the rest follow two by two.
+  const pair = leadPair(data, opts);
+  const leads = pair.length ? pair : stats.slice(0, 1);
+  const rest = stats.filter((s) => !leads.includes(s));
+  // Two by two; Time of day is too long for half a row, so it always gets a row of its own, last.
+  const pairs = rest.filter((s) => s.key !== 'timeRange');
   const grid: StatItem[][] = [];
-  for (let i = 0; i < rest.length; i += 2) grid.push(rest.slice(i, i + 2));
+  for (let i = 0; i < pairs.length; i += 2) grid.push(pairs.slice(i, i + 2));
+  const time = rest.find((s) => s.key === 'timeRange');
+  if (time) grid.push([time]);
   const head = measureHeader(ctx, data, 920 - PAD * 2, BADGE, [`${data.weekday} ${data.shortDate}`, data.sessionsText]);
   const gridTop = PAD + head.h + 48;
-  let y = gridTop + (lead ? LEAD_H + (grid.length ? SEAM : 0) : 0) + grid.length * TILE_H + Math.max(0, grid.length - 1) * SEAM;
+  let y = gridTop + (leads.length ? LEAD_H + (grid.length ? SEAM : 0) : 0) + grid.length * TILE_H + Math.max(0, grid.length - 1) * SEAM;
   const graph = opts.showGraph && data.hrSeries.length > 1;
   const legend = graph ? legendItems(data, opts) : [];
   const z = data.zones;
@@ -65,7 +71,7 @@ function layout(data: CardData, opts: CardOptions) {
   if (graph) y = hrTop + hrH;
   const logoTop = y + 44;
   if (opts.showLogo) y = logoTop + LOGO * 1.2;
-  return { head, lead, grid, gridTop, graph, legend, share, axis, hrTop, hrH, logoTop, h: y + PAD };
+  return { head, leads, grid, gridTop, graph, legend, share, axis, hrTop, hrH, logoTop, h: y + PAD };
 }
 
 function valueWidth(ctx: Ctx, s: StatItem, size: number): number {
@@ -133,14 +139,18 @@ export const summary: CardDesign = {
     drawHeader(ctx, data, m, x, box.y + PAD, w, BADGE, L.head);
 
     // One connected group: the lead stat across the top, the rest two by two (a lone last one spans the row).
-    const nr = (L.lead ? 1 : 0) + L.grid.length;
+    const nr = (L.leads.length ? 1 : 0) + L.grid.length;
     const half = (w - SEAM) / 2;
     const size = sharedSize(ctx, L.grid.flatMap((row) => row.map((s) => ({ s, maxW: (row.length === 1 ? w : half) - TILE_IN * 2 }))));
     let y = box.y + L.gridTop;
     let r = 0;
-    if (L.lead) {
-      const leadSize = Math.max(Math.round(LEAD_VALUE * 0.5), Math.min(LEAD_VALUE, Math.floor((LEAD_VALUE * (w - TILE_IN * 2)) / valueWidth(ctx, L.lead, LEAD_VALUE))));
-      statTile(ctx, L.lead, x, y, w, LEAD_H, connected(0, 0, nr, 1), m, true, leadSize);
+    if (L.leads.length) {
+      const lw = L.leads.length === 1 ? w : half;
+      // One size for the pair, as big as both fit.
+      let leadSize = LEAD_VALUE;
+      for (const s of L.leads) leadSize = Math.min(leadSize, Math.floor((LEAD_VALUE * (lw - TILE_IN * 2)) / valueWidth(ctx, s, LEAD_VALUE)));
+      leadSize = Math.max(Math.round(LEAD_VALUE * 0.5), leadSize);
+      L.leads.forEach((s, ci) => statTile(ctx, s, x + ci * (lw + SEAM), y, lw, LEAD_H, connected(0, ci, nr, L.leads.length), m, true, leadSize));
       y += LEAD_H + SEAM;
       r = 1;
     }

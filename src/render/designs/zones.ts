@@ -1,9 +1,10 @@
 /**
- * Zones, Material 3 Expressive: a wavy ring with one segment per zone reached, a scalloped centre
+ * Zones, Material 3 Expressive: Duration and Calories as two connected tiles, then a wavy ring with
+ * one segment per zone reached, a scalloped centre
  * holding the time at moderate effort or harder, and a connected list where every zone has its
  * own shape as well as its colour.
  */
-import { drawFitText, drawLogo, roundRectPath } from '../canvas';
+import { drawFitText, drawLogo, roundRectPath, setFont } from '../canvas';
 import { measureContext } from '../env';
 import { DISPLAY, SANS } from '../font-faces';
 import { drawIconPath } from '../icons';
@@ -13,7 +14,8 @@ import { formatMinutes, hrrZoneStarts } from '../../tcx/stats';
 import { effortMinutes, unmeasuredMinutes, zoneItems } from '../zone-graph';
 import type { CardData, CardDesign, CardOptions, Rect } from '../types';
 import { drawHeader, LOGO, measureHeader } from './m3-parts';
-import { showsTimeStat } from './shared';
+import { leadPair, showsTimeStat, STAT_ICONS } from './shared';
+import { valueParts } from './trace';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -26,6 +28,8 @@ const ROW_GAP = 6;
 const TIME_W = 150;
 const PCT_W = 90;
 const ZONE_SHAPES: M3Shape[] = ['circle', 'cookie6', 'cookie9', 'burst'];
+const PAIR_H = 200;
+const PAIR_VALUE = 88;
 
 export type Row = { name: string; range: string; pct: string; time: string; color: string | null };
 
@@ -70,12 +74,15 @@ function layout(data: CardData, opts: CardOptions) {
   const range = showsTimeStat(data, opts) ? (data.stats.timeRange?.value ?? '') : '';
   const head = measureHeader(measureContext(), data, 920 - PAD * 2, BADGE, [`${data.weekday} ${data.shortDate}`, data.sessionsText, range]);
   const list = rows(data, opts);
-  const donutTop = PAD + head.h + 56;
+  // Duration and Calories first, as two connected tiles; then the ring and the zones.
+  const pair = leadPair(data, opts);
+  const pairTop = PAD + head.h + 48;
+  const donutTop = (pair.length ? pairTop + PAIR_H : PAD + head.h) + 56;
   const rowsTop = donutTop + DONUT + 56;
   let y = rowsTop + list.length * ROW_H + (list.length - 1) * ROW_GAP;
   const logoTop = y + 44;
   if (opts.showLogo) y = logoTop + LOGO * 1.2;
-  return { head, list, donutTop, rowsTop, logoTop, h: y + PAD };
+  return { head, list, pair, pairTop, donutTop, rowsTop, logoTop, h: y + PAD };
 }
 
 /** One segment per zone, light → peak clockwise from the top; time without heart rate is the plain track. */
@@ -141,6 +148,35 @@ export const zones: CardDesign = {
     const x = box.x + PAD;
     const w = box.w - PAD * 2;
     drawHeader(ctx, data, m, x, box.y + PAD, w, BADGE, L.head);
+
+    if (L.pair.length) {
+      const seam = 8;
+      const tw = (w - seam * (L.pair.length - 1)) / L.pair.length;
+      const py = box.y + L.pairTop;
+      let size = PAIR_VALUE;
+      for (const s of L.pair) {
+        const { num, unit } = valueParts(s);
+        setFont(ctx, { family: DISPLAY, weight: 800, size: PAIR_VALUE });
+        let vw = ctx.measureText(num).width;
+        setFont(ctx, { family: SANS, weight: 600, size: PAIR_VALUE * 0.36 });
+        if (unit) vw += 12 + ctx.measureText(unit).width;
+        size = Math.min(size, Math.floor((PAIR_VALUE * (tw - 80)) / vw));
+      }
+      L.pair.forEach((s, i) => {
+        const tx = x + i * (tw + seam);
+        const first = i === 0;
+        const last = i === L.pair.length - 1;
+        cornersPath(ctx, tx, py, tw, PAIR_H, [first ? 40 : 12, last ? 40 : 12, last ? 40 : 12, first ? 40 : 12]);
+        ctx.fillStyle = m.surfaceContainerHighest;
+        ctx.fill();
+        drawIconPath(ctx, STAT_ICONS[s.key], m.primary, tx + 40, py + 36, 34);
+        drawFitText(ctx, s.label, tx + 86, py + 36 + 26, tw - 126, { family: SANS, weight: 600, size: 28 }, m.onSurfaceVariant, 'left', 0.7);
+        const { num, unit } = valueParts(s);
+        const base = py + PAIR_H - 40;
+        const nw = drawFitText(ctx, num, tx + 40, base, tw - 80, { family: DISPLAY, weight: 800, size }, m.onSurface, 'left', 1);
+        if (unit) drawFitText(ctx, unit, tx + 40 + nw + 12, base - 4, tw - 80 - nw - 12, { family: SANS, weight: 600, size: size * 0.36 }, m.onSurfaceVariant, 'left', 1);
+      });
+    }
 
     const cx = box.x + box.w / 2;
     const cy = box.y + L.donutTop + DONUT / 2;

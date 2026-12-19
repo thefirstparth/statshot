@@ -1,6 +1,6 @@
 /**
  * Controls (glass): the card as a Control Centre. A four-column grid of glass tiles in plain ink;
- * the lead stat is the one tile that is "on" (filled solid), heart rate is a large module and
+ * Duration and Calories are the two tiles that are "on" (filled solid), heart rate is a large module and
  * effort is a brightness-style slider. The only colour is the heart-rate line, coloured by zone.
  */
 import { drawFitText, roundRectPath, visibleStats } from '../canvas';
@@ -11,7 +11,7 @@ import { drawIconPath } from '../icons';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
 import { effortMinutes } from '../zone-graph';
 import { cardBackdrop, drawFooter, drawHeader, drawHrLine, drawStatValue, LOGO, measureHeader, PAD, sharedSize } from './glass-parts';
-import { baseline, showsTimeStat, STAT_ICONS } from './shared';
+import { baseline, leadPair, showsTimeStat, STAT_ICONS } from './shared';
 import { hourTicks } from './trace';
 
 type Ctx = CanvasRenderingContext2D;
@@ -31,7 +31,7 @@ type Row = { tall: boolean; tiles: Tile[] };
 const span = (s: StatItem) => (s.key === 'timeRange' ? 2 : 1);
 
 /** Fills rows of four in order; a row that comes up short stretches its last tile. */
-function fill(queue: StatItem[], first?: StatItem): Row[] {
+function fill(queue: StatItem[], firsts: StatItem[] = []): Row[] {
   const rows: Row[] = [];
   let cur: Tile[] = [];
   let used = 0;
@@ -43,9 +43,9 @@ function fill(queue: StatItem[], first?: StatItem): Row[] {
     cur = [];
     used = 0;
   };
-  if (first) {
-    cur.push({ kind: 'lead', s: first, col: 0, span: 2 });
-    used = 2;
+  for (const s of firsts) {
+    cur.push({ kind: 'lead', s, col: used, span: 2 });
+    used += 2;
   }
   const q = [...queue];
   while (q.length) {
@@ -71,20 +71,22 @@ function effortShare(data: CardData): number | null {
 function layout(data: CardData, opts: CardOptions) {
   const head = measureHeader(measureContext(), data, 920 - PAD * 2);
   const stats = visibleStats(data, opts);
-  const lead = stats.find((s) => s.key === 'duration') ?? stats.find((s) => s.key !== 'timeRange');
-  const rest = stats.filter((s) => s !== lead);
+  // Duration and Calories are the two tiles that are "on", side by side across the top.
+  const pair = leadPair(data, opts);
+  const leads = pair.length ? pair : stats.filter((s) => s.key !== 'timeRange').slice(0, 1);
+  const rest = stats.filter((s) => !leads.includes(s));
   const graph = opts.showGraph && data.hrSeries.length > 1;
   const share = graph ? effortShare(data) : null;
   // The first row: the lead tile plus whatever fills it, in order; everything else goes under the heart rate.
   const pick: StatItem[] = [];
-  let used = lead ? 2 : 0;
+  let used = leads.length * 2;
   for (const s of rest) {
     if (used + span(s) > COLS) continue;
     pick.push(s);
     used += span(s);
     if (used === COLS) break;
   }
-  const rows: Row[] = fill(pick, lead);
+  const rows: Row[] = fill(pick, leads);
   let left = rest.filter((s) => !pick.includes(s));
   if (graph) {
     // Up to two leftover single tiles stack in a column beside the heart rate, so none sits alone below it.
@@ -157,7 +159,7 @@ export const controls: CardDesign = {
           drawGlass(ctx, bd, box.x, box.y, x, y, w, h, opts, { radius: RADIUS, solid: on.fill });
           drawIconPath(ctx, STAT_ICONS[tl.s.key], on.ink, x + IN, y + IN, 34);
           drawFitText(ctx, tl.s.label, x + IN + 46, y + IN + 26, w - IN * 2 - 46, { family: SANS, weight: 600, size: 26 }, on.muted, 'left', 0.7);
-          drawStatValue(ctx, tl.s, x + IN, y + h - IN - 2, w - IN * 2, 64, on.ink, on.muted);
+          drawStatValue(ctx, tl.s, x + IN, y + h - IN - 2, w - IN * 2, 72, on.ink, on.muted);
         } else if (tl.kind === 'stat') {
           drawGlass(ctx, bd, box.x, box.y, x, y, w, h, opts, { radius: RADIUS });
           drawIconPath(ctx, STAT_ICONS[tl.s.key], t.ink, x + IN, y + IN, 34);

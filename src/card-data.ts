@@ -63,8 +63,9 @@ export function buildCardData(inp: CardInputs): CardData {
   const duration = formatDuration(w.durationSec);
   add('duration', { label: 'Duration', short: 'Time', value: duration, number: duration, unit: '', phrase: duration });
   if (w.calories !== null) {
-    const kcal = String(Math.round(w.calories));
-    add('energy', { label: 'Energy', short: 'Energy', value: `${kcal} kcal`, number: kcal, unit: 'kcal', phrase: `${kcal} kcal` });
+    // "2,006": a thousands separator reads faster and looks bigger on a share card.
+    const kcal = Math.round(w.calories).toLocaleString('en-US');
+    add('energy', { label: 'Calories', short: 'Calories', value: `${kcal} kcal`, number: kcal, unit: 'kcal', phrase: `${kcal} kcal` });
   }
   if (hr.avg !== null) {
     add('avgHr', { label: 'Avg heart rate', short: 'Avg HR', value: `${hr.avg} bpm`, number: String(hr.avg), unit: 'bpm', phrase: `avg ${hr.avg} bpm` });

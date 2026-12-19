@@ -4,7 +4,7 @@ import { drawIconPath } from '../icons';
 import { accentInk, isMono } from '../palette';
 import { drawZoneLegend, drawZoneLine, zoneItems } from '../zone-graph';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
-import { shortPlace, showsStat, STAT_ICONS } from './shared';
+import { leadPair, shortPlace, showsStat, STAT_ICONS } from './shared';
 
 const GAP = 28;
 const TILE = 446; // a small square widget: (920 - GAP) / 2
@@ -49,7 +49,7 @@ function colors(opts: CardOptions) {
 
 type C = ReturnType<typeof colors>;
 
-type Tile = { kind: 'hero'; stat: StatItem } | { kind: 'time' } | { kind: 'effort'; stat: StatItem } | { kind: 'stat'; stat: StatItem };
+type Tile = { kind: 'hero'; stats: StatItem[] } | { kind: 'time' } | { kind: 'effort'; stat: StatItem } | { kind: 'stat'; stat: StatItem };
 type Row = { kind: 'pair'; tiles: Tile[] } | { kind: 'wide'; tile: Tile } | { kind: 'graph' };
 
 function toTile(s: StatItem): Tile {
@@ -59,26 +59,29 @@ function toTile(s: StatItem): Tile {
 }
 
 /**
- * Small square widgets in pairs. The accent widget holds duration (or the first stat when
- * duration is off); with an odd count it goes full width, so 1–6 stats always fill whole rows.
+ * One wide accent widget holds Duration and Calories, side by side (or the first stat when both
+ * are off); the other stats are small square widgets in pairs, a lone last one full width.
  * The heart-rate graph sits after the first pair of small widgets when more follow.
  */
 function layout(data: CardData, opts: CardOptions) {
   const stats = visibleStats(data, opts);
-  const hero = stats.find((s) => s.key === 'duration') ?? stats[0];
-  const others = stats.filter((s) => s !== hero).map(toTile);
-  const heroTile: Tile = { kind: 'hero', stat: hero };
-  const wideHero = stats.length % 2 === 1;
-  const smalls = wideHero ? others : [heroTile, ...others];
+  const pair = leadPair(data, opts);
+  const lead = pair.length ? pair : stats.slice(0, 1);
+  const heroTile: Tile = { kind: 'hero', stats: lead };
+  const others = stats.filter((s) => !lead.includes(s)).map(toTile);
   const pairs: Row[] = [];
-  for (let i = 0; i < smalls.length; i += 2) pairs.push({ kind: 'pair', tiles: smalls.slice(i, i + 2) });
+  for (let i = 0; i < others.length; i += 2) {
+    const tiles = others.slice(i, i + 2);
+    pairs.push(tiles.length === 1 ? { kind: 'wide', tile: tiles[0] } : { kind: 'pair', tiles });
+  }
   const graph = opts.showGraph && data.hrSeries.length > 1;
-  const rows: Row[] = wideHero ? [{ kind: 'wide', tile: heroTile }] : [];
+  const rows: Row[] = [{ kind: 'wide', tile: heroTile }];
   pairs.forEach((r, i) => {
     rows.push(r);
     if (graph && i === 0 && pairs.length > 1) rows.push({ kind: 'graph' });
   });
   if (graph && !rows.some((r) => r.kind === 'graph')) rows.push({ kind: 'graph' });
+  const smalls = others;
   const gridH = rows.length * TILE + (rows.length - 1) * GAP;
   const logoTop = gridH + 32;
   const footer = opts.showLogo || !!data.location;
@@ -112,7 +115,8 @@ function numberWidth(ctx: CanvasRenderingContext2D, s: { number: string; unit: s
 /** What a small widget prints as its big number. */
 function tileNumber(data: CardData, t: Tile): { number: string; unit: string } {
   if (t.kind === 'time') return { number: data.timeText, unit: '' };
-  return { number: t.stat.number, unit: t.stat.unit };
+  const s = t.kind === 'hero' ? t.stats[0] : t.stat;
+  return { number: s.number, unit: s.unit };
 }
 
 function partOfDay(min: number): { name: string; glyph: string } {
@@ -135,21 +139,22 @@ function drawTile(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, 
   const cap: FontSpec = { family: SANS, weight: 500, size: CAP };
 
   if (t.kind === 'hero') {
+    // Sport and date across the top; Duration and Calories big along the bottom, each with its label.
     fillRoundRect(ctx, x, y, w, TILE, RADIUS, c.hero);
-    const wide = w > TILE;
-    const size = wide ? NUM * 1.5 : NUM;
     drawIconPath(ctx, data.sportIcon, c.onHero, x + P, y + P, 68);
-    drawFitText(ctx, [`${data.weekday} ${data.shortDate}`, data.sessionsText].filter(Boolean).join(' · '), x + w - P, y + P + TINY * 0.9, inner - 90, tiny, rgba(c.onHero, 0.75), 'right', 0.8);
-    const b = bottomBaselines(y, TILE, size);
-    const capSize = wide ? 34 : CAP;
-    const capBase = wide ? b.cap - 2 : b.cap;
-    const kk = wide ? Math.min(1, inner / numberWidth(ctx, t.stat, 1, size)) : k;
-    drawNumber(ctx, t.stat, x + P, capBase - capSize - 16 - size * 0.06, kk, c.onHero, size);
-    drawFitText(ctx, data.title, x + P, capBase, inner, { family: SANS, weight: 600, size: capSize }, rgba(c.onHero, 0.85), 'left', 0.7);
-    if (t.stat.key !== 'duration') {
-      // Not the duration: name the number, above it.
-      drawFitText(ctx, t.stat.label, x + P, capBase - capSize - 16 - size * 0.06 - size * 0.86 - 14, inner, tiny, rgba(c.onHero, 0.75), 'left', 0.8);
-    }
+    drawFitText(ctx, data.title, x + P + 84, y + P + 46, inner * 0.55 - 84, { family: SANS, weight: 700, size: 38 }, c.onHero, 'left', 0.7);
+    drawFitText(ctx, [`${data.weekday} ${data.shortDate}`, data.sessionsText].filter(Boolean).join(' · '), x + w - P, y + P + 42, inner * 0.45, cap, rgba(c.onHero, 0.75), 'right', 0.7);
+    const n = t.stats.length;
+    const colW = (inner - 40 * (n - 1)) / n;
+    const size = NUM * 1.45;
+    let kk = 1;
+    for (const s of t.stats) kk = Math.min(kk, colW / numberWidth(ctx, s, 1, size));
+    const capBase = y + TILE - P - 2;
+    t.stats.forEach((s, i) => {
+      const cx = x + P + i * (colW + 40);
+      drawNumber(ctx, s, cx, capBase - 34 - 16 - size * 0.06, kk, c.onHero, size);
+      drawFitText(ctx, s.label, cx, capBase, colW, { family: SANS, weight: 600, size: 34 }, rgba(c.onHero, 0.85), 'left', 0.7);
+    });
     return;
   }
 
@@ -224,7 +229,7 @@ function drawTile(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, 
   const s = t.stat;
   drawIconPath(ctx, STAT_ICONS[s.key], c.accent, x + P - 4, y + P, ICON);
   if (s.key === 'energy' && data.durationSec >= 600) {
-    const perHour = Math.round(Number(s.number) / (data.durationSec / 3600));
+    const perHour = Math.round(Number(s.number.replace(/,/g, '')) / (data.durationSec / 3600));
     if (Number.isFinite(perHour)) drawFitText(ctx, `${perHour} kcal/h`, x + w - P, y + P + TINY * 0.9, inner - ICON - 16, tiny, c.muted, 'right', 0.8);
   }
   drawFitText(ctx, s.label, x + P, b.cap, inner, cap, c.muted, 'left', 0.7);

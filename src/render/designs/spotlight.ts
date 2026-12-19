@@ -1,6 +1,6 @@
 /**
- * Spotlight (glass): the Hero number idea on glass. One big glass slab holds the label, a huge
- * left-aligned number with its units in the picked colour, and a small heart-rate line with a
+ * Spotlight (glass): the Hero number idea on glass. One big glass slab holds a huge left-aligned
+ * duration with calories under it (units in the picked colour), and a small heart-rate line with a
  * dashed average. The other stats sit in glass tiles under it, up to three a row.
  */
 import { drawFitText, rgba, setFont, visibleStats } from '../canvas';
@@ -10,13 +10,14 @@ import { drawGlass, glassAccent, glassGround, glassInk } from '../glass';
 import { drawIconPath } from '../icons';
 import type { CardData, CardDesign, CardOptions, Rect, StatItem } from '../types';
 import { cardBackdrop, drawFooter, drawHeader, drawHrLine, drawStatValue, hrScale, LOGO, measureHeader, PAD, sharedSize } from './glass-parts';
-import { baseline, STAT_ICONS } from './shared';
+import { baseline, leadPair, STAT_ICONS } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 
 const IN = 44;
 const LABEL = 30;
 const BIG = 260;
+const SECOND = 130; // calories, under the big duration
 const TRACE = 130;
 const CAPTION = 22;
 const TILE_H = 168;
@@ -37,22 +38,27 @@ function rowsOf(stats: StatItem[]): StatItem[][] {
 
 function layout(data: CardData, opts: CardOptions) {
   const head = measureHeader(measureContext(), data, 920 - PAD * 2);
-  const big = data.stats[opts.bigStat] ?? data.stats.duration;
-  const rows = rowsOf(visibleStats(data, opts).filter((s) => s.key !== big?.key));
+  // Duration is the big number and Calories the line under it; the rest go in tiles.
+  const pair = leadPair(data, opts);
+  const big = pair[0] ?? visibleStats(data, opts)[0];
+  const second = pair[1];
+  const rows = rowsOf(visibleStats(data, opts).filter((s) => s !== big && s !== second));
   const trace = opts.showGraph && data.hrSeries.length > 1;
   const slabTop = PAD + head.h + 40;
-  let sh = IN + LABEL * 1.2 + 8 + BIG * 0.78 + (trace ? 40 + TRACE + 14 + CAPTION * 1.2 : 0) + IN;
+  // A label only when the number isn't plainly a duration or calories.
+  const label = big && big.key !== 'duration' && big.key !== 'energy';
+  let sh = IN + (label ? LABEL * 1.2 + 8 : 6) + BIG * 0.78 + (second ? 20 + SECOND * 0.78 : 0) + (trace ? 40 + TRACE + 14 + CAPTION * 1.2 : 0) + IN;
   if (!big) sh = trace ? IN + TRACE + 14 + CAPTION * 1.2 + IN : 0;
   let y = slabTop + sh;
   const tilesTop = y + (sh ? GAP + 4 : 0);
   if (rows.length) y = tilesTop + rows.length * TILE_H + (rows.length - 1) * GAP;
   const logoTop = y + 44;
   if (opts.showLogo) y = logoTop + LOGO * 1.2;
-  return { head, big, rows, trace, slabTop, sh, tilesTop, logoTop, h: y + PAD };
+  return { head, big, second, label, rows, trace, slabTop, sh, tilesTop, logoTop, h: y + PAD };
 }
 
 /** The big number, digits in ink and units in the picked colour, fitted to maxW. */
-function drawBig(ctx: Ctx, item: StatItem, x: number, base: number, maxW: number, ink: string, accent: string): void {
+function drawBig(ctx: Ctx, item: StatItem, x: number, base: number, maxW: number, ink: string, accent: string, max = BIG): void {
   const parts = heroParts(item);
   const unitK = item.unit ? 0.3 : 0.42;
   const measure = (size: number) => {
@@ -68,7 +74,7 @@ function drawBig(ctx: Ctx, item: StatItem, x: number, base: number, maxW: number
     });
     return w;
   };
-  const size = Math.min(BIG, Math.floor((BIG * maxW) / measure(BIG)));
+  const size = Math.min(max, Math.floor((max * maxW) / measure(max)));
   let cx = x;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -108,10 +114,9 @@ export function drawAverage(ctx: Ctx, data: CardData, rect: Rect, color: string)
 export const spotlight: CardDesign = {
   id: 'spotlight',
   name: 'Spotlight',
-  blurb: 'One big number on glass, with your heart rate under it',
+  blurb: 'Duration and calories, big, on glass',
   supportsAccent: true,
   supportsGraph: true,
-  supportsBigStat: true,
   ownBackdrop: true,
 
   background(opts) {
@@ -136,10 +141,17 @@ export const spotlight: CardDesign = {
       drawGlass(ctx, bd, box.x, box.y, x, y, w, L.sh, opts, { radius: 56 });
       let yy = y + IN;
       if (L.big) {
-        drawFitText(ctx, L.big.label, x + IN, baseline(yy, LABEL), w - IN * 2, { family: SANS, weight: 600, size: LABEL }, t.muted);
-        yy += LABEL * 1.2 + 8;
+        if (L.label) {
+          drawFitText(ctx, L.big.label, x + IN, baseline(yy, LABEL), w - IN * 2, { family: SANS, weight: 600, size: LABEL }, t.muted);
+          yy += LABEL * 1.2 + 8;
+        } else yy += 6;
         drawBig(ctx, L.big, x + IN - 6, yy + BIG * 0.74, w - IN * 2, t.ink, glassAccent(opts));
-        yy += BIG * 0.78 + 40;
+        yy += BIG * 0.78;
+        if (L.second) {
+          drawBig(ctx, L.second, x + IN - 3, yy + 20 + SECOND * 0.74, w - IN * 2, t.ink, glassAccent(opts), SECOND);
+          yy += 20 + SECOND * 0.78;
+        }
+        yy += 40;
       }
       if (L.trace) {
         const rect = { x: x + IN, y: yy, w: w - IN * 2, h: TRACE };
