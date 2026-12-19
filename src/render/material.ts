@@ -1,10 +1,10 @@
 /**
- * Material 3 Expressive building blocks for cards: real M3 colour roles from the picked colour,
- * the expressive shape family (cookie, clover, sunny, burst…) and the wavy line of M3's
- * progress indicators.
+ * Material 3 Expressive building blocks for cards: M3 colour roles for the picked colour, the
+ * expressive shape family (cookie, clover, sunny, burst…) and the wavy line of M3's progress
+ * indicators.
  */
-import { Hct, MaterialDynamicColors, SchemeMonochrome, SchemeTonalSpot, argbFromHex, hexFromArgb, type DynamicScheme } from '@material/material-color-utilities';
-import { isMono } from './palette';
+import { M3_COLORS } from './m3-colors';
+import { DEFAULT_ACCENT } from './palette';
 import type { CardOptions } from './types';
 
 type Ctx = CanvasRenderingContext2D;
@@ -29,41 +29,13 @@ export type M3Colors = {
   onTertiaryContainer: string;
 };
 
-const cache = new Map<string, M3Colors>();
-
-/** The M3 (2025 spec) tonal-spot scheme seeded by the picked colour; Mono gives the monochrome scheme. */
+/**
+ * The M3 scheme (2025 spec, tonal spot; monochrome for Mono) for the picked colour, precomputed in
+ * m3-colors.ts. An unknown colour falls back to the default one.
+ */
 export function m3Colors(opts: Pick<CardOptions, 'accent' | 'theme'>): M3Colors {
-  const key = `${opts.accent}|${opts.theme}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const dark = opts.theme === 'dark';
-  const seed = Hct.fromInt(argbFromHex(isMono(opts.accent) ? '#5F6368' : opts.accent));
-  const scheme: DynamicScheme = isMono(opts.accent)
-    ? new SchemeMonochrome(seed, dark, 0, '2025', 'phone')
-    : new SchemeTonalSpot(seed, dark, 0, '2025', 'phone');
-  const c = MaterialDynamicColors;
-  const hex = (d: { getArgb(s: DynamicScheme): number }) => hexFromArgb(d.getArgb(scheme));
-  const out: M3Colors = {
-    surface: hex(c.surface),
-    surfaceContainerLow: hex(c.surfaceContainerLow),
-    surfaceContainer: hex(c.surfaceContainer),
-    surfaceContainerHigh: hex(c.surfaceContainerHigh),
-    surfaceContainerHighest: hex(c.surfaceContainerHighest),
-    onSurface: hex(c.onSurface),
-    onSurfaceVariant: hex(c.onSurfaceVariant),
-    outlineVariant: hex(c.outlineVariant),
-    primary: hex(c.primary),
-    onPrimary: hex(c.onPrimary),
-    primaryContainer: hex(c.primaryContainer),
-    onPrimaryContainer: hex(c.onPrimaryContainer),
-    secondaryContainer: hex(c.secondaryContainer),
-    onSecondaryContainer: hex(c.onSecondaryContainer),
-    tertiary: hex(c.tertiary),
-    tertiaryContainer: hex(c.tertiaryContainer),
-    onTertiaryContainer: hex(c.onTertiaryContainer),
-  };
-  cache.set(key, out);
-  return out;
+  const set = M3_COLORS[opts.accent] ?? M3_COLORS[DEFAULT_ACCENT];
+  return opts.theme === 'dark' ? set.dark : set.light;
 }
 
 // ── Shapes ────────────────────────────────────────────────────────────────────
